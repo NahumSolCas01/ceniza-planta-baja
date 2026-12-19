@@ -1,0 +1,795 @@
+'use strict';
+// Bucle del juego: entrada (teclado, ratón y mando), jugador, cámaras, combate, objetos, guardado e historia.
+(function () {
+  const { X, Z } = G, I = G.ITEMS, Inv = G.Inv, UI = G.UI, A = G.A;
+  const $ = (id) => document.getElementById(id);
+  const ISO_YAW = Math.PI / 4;
+
+  // ---------- Historia ----------
+  G.INTRO = 'Te bajaron con cadenas por encima del muro, dentro de una jaula oxidada. La Penitenciaría Ceniza no responde desde hace once meses. Llevas una linterna, una cámara, un cuchillo, un encendedor y tu diario. La orden es encontrar el acceso al sótano.';
+  G.OBJ = [
+    { t: 'Entra a la penitenciaría por el vestíbulo.', room: 'ves' },
+    { t: 'Encuentra la llave de la Dirección.', room: 'enf' },
+    { t: 'Abre la Dirección y busca la llave del sótano.', room: 'dir' },
+    { t: 'Baja por las escaleras al sótano.', room: 'esot' },
+  ];
+  G.DOCS = {
+    traslado: { t: 'Orden de traslado n.º 0417', b: 'Al operativo asignado:\nLa Penitenciaría Ceniza dejó de reportar hace once meses. Su misión es descender, documentar y recuperar el acceso al sótano.\nNo interactúe con los internos de uniforme rosa. No están enfermos: están esperando.\nEl director Vidal dejó su llave a cargo de la enfermería antes del último conteo.\n— Oficina de Traslados' },
+    carta: { t: 'Carta sin enviar', b: 'Mijo:\nMe dicen que ya no te dejan recibir visitas, que el vidrio se rompió y nadie lo cambió. Me dicen que ahora todos visten de rosa y que sonríes mucho. Tú nunca sonreías.\nTe mando calcetines y una foto de la casa. Si puedes, contesta con tu letra, no con la de ellos.\n— Mamá' },
+    guardia: { t: 'Nota pegada en un casillero', b: 'Turno nocturno: si escuchas una campanita, no corras. Corren más cuando corres.\nLos rosados no ven bien en lo oscuro, pero ven la linterna a medio pasillo. Agáchate y apágala.\nLas heridas les cierran solas si los dejas en paz. Acábalos rápido o no los toques.\nCaben en todos lados menos debajo de las vigas caídas. Los casilleros todavía sirven.\n— R.' },
+    raciones: { t: 'Registro de raciones', b: 'Día 3: comen la mitad.\nDía 9: no comen.\nDía 14: se sientan frente a los platos vacíos y escuchan.\nAlguien les cosió gorros con cascabeles. Nadie sabe quién.\nDía 20: la cocina ya no tiene gas.\nDía 21: ya no hay cocineros.' },
+    doctor: { t: 'Bitácora de la enfermería', b: 'El director me dejó su llave y una orden: «Nadie baja».\nLos pacientes regresan del sótano con la cabeza más larga, como si algo los hubiera estirado desde adentro. No tienen fiebre. No duermen.\nDejé la llave de la Dirección sobre la cama del fondo.\nSi alguien lee esto: no confíe en el silencio de la campana.' },
+    cinta: { t: 'Etiqueta de cinta, cámara 7', b: '03:12 movimiento en la esclusa.\n03:40 un interno arrastra a otro hacia el elevador sin energía.\n04:05 todos los internos miran a la cámara al mismo tiempo.\n04:06 la cinta se acaba. Nadie la cambió.' },
+    director: { t: 'Memorándum del director', b: 'A quien venga después:\nCerré el sótano con un candado que no compré yo. Lo que bajó no es lo que subió.\nDejo la llave aquí porque ustedes la van a pedir de todos modos.\nBajen con luz. Bajen con tinta. Escriban todo, porque allá abajo uno olvida lo que es.' },
+  };
+
+  // ---------- Entrada ----------
+  const K = {}, KP = {};
+  let mdx = 0, mdy = 0, mouseIso = { x: 0, y: 0, t: -9 }, mbtn = {}, mbp = {}, wheel = 0;
+  const canvas = $('view');
+  addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.code !== 'Escape') return;
+    if (!e.repeat) KP[e.code] = true;
+    K[e.code] = true;
+    if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && G.state === 'play') e.preventDefault();
+    if (e.code === 'Tab') e.preventDefault();
+    A.init();
+  });
+  addEventListener('keyup', (e) => { K[e.code] = false; });
+  addEventListener('blur', () => { for (const k in K) K[k] = false; mbtn = {}; });
+  canvas.addEventListener('mousedown', (e) => {
+    A.init();
+    mbtn[e.button] = true; mbp[e.button] = true;
+    if (G.state === 'play' && !G.ui && G.view !== 'iso' && !document.pointerLockElement) {
+      try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {}
+    }
+  });
+  addEventListener('mouseup', (e) => { mbtn[e.button] = false; });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+  addEventListener('mousemove', (e) => {
+    if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; }
+    mouseIso = { x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1, t: G.time };
+  });
+  canvas.addEventListener('wheel', (e) => { wheel += Math.sign(e.deltaY); }, { passive: true });
+  document.addEventListener('pointerlockchange', () => { G.lockHint = !document.pointerLockElement && G.state === 'play' && !G.ui && G.view !== 'iso'; });
+
+  // Mando
+  const pad = { b: [], prev: [], ax: [0, 0, 0, 0], on: false, bHeld: 0, bProne: false, runT: false, used: -9 };
+  function pollPad() {
+    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
+    pad.prev = pad.b; pad.b = [];
+    if (!gp) { pad.on = false; pad.ax = [0, 0, 0, 0]; return; }
+    pad.on = true;
+    for (let i = 0; i < gp.buttons.length; i++) pad.b[i] = gp.buttons[i].pressed || gp.buttons[i].value > 0.5;
+    const dz = (v) => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82);
+    pad.ax = [dz(gp.axes[0] || 0), dz(gp.axes[1] || 0), dz(gp.axes[2] || 0), dz(gp.axes[3] || 0)];
+    if (pad.b.some((x) => x) || pad.ax.some((v) => v)) { pad.used = G.time; A.init(); }
+  }
+  const pp = (i) => pad.b[i] && !pad.prev[i];
+  const KB = {
+    jump: ['Space'], crouch: ['KeyC'], prone: ['KeyZ'], flash: ['KeyF'], lighter: ['KeyG'], cam: ['KeyQ'], nv: ['KeyN'], use: ['KeyE'],
+    throw: ['KeyT'], heal: ['KeyH'], reload: ['KeyR'], map: ['KeyM'], inv: ['Tab', 'KeyI'], diary: ['KeyJ', 'Escape'], view: ['KeyV'],
+  };
+  const PB = { jump: 0, use: 2, inv: 3, flash: 4, lighter: 5, map: 8, diary: 9, view: 11, cam: 12, nv: 13, throw: 14 };
+  function act(a) { if (KB[a] && KB[a].some((k) => KP[k])) return true; return PB[a] != null && pp(PB[a]); }
+
+  // ---------- Estado ----------
+  G.time = 0; G.state = 'title'; G.ui = null; G.view = 'fp'; G.enemies = []; G.projs = [];
+  G.F = { obj: 0, docs: new Set(), visited: new Set(), unlocked: new Set(), taken: new Set(), drops: [], kills: 0, seed: 1 };
+  G.armorTotal = () => { const a = G.P.armor; return a.casco + a.peto + a.pantalon + a.botas; };
+  function newPlayer() {
+    return {
+      x: X(675) + 0.5, y: 0, z: Z(1400), vy: 0, yaw: 0, pitch: 0, face: 0, stance: 'stand', h: 1.8, eye: 1.65,
+      hp: 100, adr: 0, boost: 0, armor: { casco: 1, peto: 1, pantalon: 1, botas: 1 }, wep: 'cuchillo', mag: { pistola: 0, escopeta: 0 },
+      bat: 100, flash: true, lighter: false, camOn: false, nv: false, hidden: null, hiddenSeen: new Set(), dead: false,
+      atkT: 0, atkAnim: 0, walkPh: 0, moveAmt: 0, stepD: 0, aiming: false, gunOut: false, ground: true,
+    };
+  }
+  G.P = newPlayer();
+
+  // ---------- Luces ----------
+  let flash, lighter, amb, nvLight, fill, pModel, vm;
+  function initLights() {
+    amb = new THREE.AmbientLight(0x4a3828, 0.5); G.scene.add(amb);
+    fill = new THREE.PointLight(0xc89a68, 0, 8, 2); G.scene.add(fill);
+    nvLight = new THREE.AmbientLight(0xffffff, 0); G.scene.add(nvLight);
+    flash = new THREE.SpotLight(0xffe2b0, 2.4, 24, 0.48, 0.55, 1.4);
+    flash.castShadow = true; flash.shadow.mapSize.set(512, 512); flash.shadow.camera.near = 0.2; flash.shadow.camera.far = 24; flash.shadow.bias = -0.002;
+    G.scene.add(flash); G.scene.add(flash.target);
+    lighter = new THREE.PointLight(0xff9a40, 0, 6.5, 2); G.scene.add(lighter);
+  }
+
+  // ---------- Objetos en el mundo ----------
+  const texCache = {};
+  function iconTex(id) {
+    if (!texCache[id]) { const t = new THREE.CanvasTexture(G.icons[id].c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; texCache[id] = t; }
+    return texCache[id];
+  }
+  function spawnItem(id, q, x, z, y, key) {
+    const d = I[id];
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), color: 0xb0a090, fog: true }));
+    const k = 0.24; s.scale.set(d.w * k, d.h * k, 1);
+    const baseY = (y || 0) + 0.12 + d.h * k * 0.5;
+    s.position.set(x, baseY, z); G.scene.add(s);
+    const it = { type: 'item', id, q, x, z, y: baseY, mesh: s, key, ph: Math.random() * 6 };
+    G.inter.push(it);
+    return it;
+  }
+  const ANY = ['arm', 'cas', 'bh', 'bm', 'esc', 'com', 'coc', 'enf', 'pas', 'vis', 'ctl', 'ves', 'cctv', 'dir'];
+  const ALL = ANY.concat(['can', 'pes', 'pis', 'pfr', 'est']);
+  const rep = (e, n) => Array.from({ length: n }, () => e);
+  const LOOT = [
+    ...rep(['pieza', 1, ['arm']], 2), ['pieza', 1, ['cctv']], ['pieza', 1, ['ctl']], ['pieza', 1, ['pes', 'can']],
+    ['placa', 1, ['arm']], ['placa', 1, ['coc']], ['placa', 1, ['esc']], ['placa', 1, ['pes']], ['placa', 1, ['est']],
+    ...rep(['chatarra', 2, ALL], 7), ...rep(['tela', 2, ['enf', 'vis', 'cas', 'bh', 'bm', 'com', 'pfr']], 6),
+    ...rep(['cinta', 1, ANY], 5), ...rep(['polvora', 2, ALL], 5), ['bala9', 6, ['arm']], ['bala9', 4, ANY], ['cartucho', 2, ANY],
+    ...rep(['bateria', 1, ANY], 3), ...rep(['tinta', 1, ANY], 3), ...rep(['ladrillo', 2, ALL], 5), ...rep(['botella', 1, ALL], 4),
+    ...rep(['botiquin', 1, ALL], 2), ...rep(['vendas', 1, ALL], 4), ...rep(['inyeccion', 1, ALL], 5),
+  ];
+  function freeSpot(r, R, placed) {
+    for (let t = 0; t < 60; t++) {
+      const x = r.x1 + 0.9 + R() * (r.x2 - r.x1 - 1.8), z = r.z1 + 0.9 + R() * (r.z2 - r.z1 - 1.8);
+      if (!G.walkable(x, z) || !G.walkable(x + 0.4, z) || !G.walkable(x - 0.4, z) || !G.walkable(x, z + 0.4) || !G.walkable(x, z - 0.4)) continue;
+      if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < 1.2)) continue;
+      return { x, z };
+    }
+    return null;
+  }
+  function spawnLoot(seed) {
+    const R = G.rng(seed), placed = [];
+    let n = 0;
+    const fixed = [['llave_dir', 1, X(1459), Z(612), 0.6], ['llave_sot', 1, X(1436) + 0.8, Z(1005), 0.8], ['tinta', 1, X(673) + 1, Z(905) + 0.2, 1.05], ['vendas', 1, X(700), Z(1380), 0]];
+    for (const [id, q, x, z, y] of fixed) { const key = 'F' + n++; if (!G.F.taken.has(key)) spawnItem(id, q, x, z, y, key); placed.push({ x, z }); }
+    for (const [id, q, rooms] of LOOT) {
+      const key = 'L' + n++;
+      const rid = rooms[(R() * rooms.length) | 0], r = G.ROOMS.find((o) => o.id === rid);
+      if (!r) continue;
+      const s = freeSpot(r, R, placed); if (!s) continue; placed.push(s);
+      if (!G.F.taken.has(key)) spawnItem(id, q, s.x, s.z, 0, key);
+    }
+    for (const d of G.F.drops) spawnItem(d.id, d.q, d.x, d.z, 0, null).drop = d;
+  }
+
+  // ---------- Inicio / carga ----------
+  const ENEMY_SPAWN = [[X(400), Z(829)], [X(960), Z(735)], [X(1400), Z(720)], [X(900), Z(420)], [X(1200), Z(829)], [X(250), Z(700)]];
+  function clearWorld() {
+    for (const it of G.inter) if (it.type === 'item') { G.scene.remove(it.mesh); it.mesh.material.dispose(); }
+    G.inter = G.inter.filter((it) => it.type !== 'item');
+    for (const e of G.enemies) G.scene.remove(e.m.root);
+    G.enemies = [];
+    for (const p of G.projs) G.scene.remove(p.mesh);
+    G.projs = [];
+    for (const it of G.inter) if (it.type === 'door') { it.mesh.visible = true; it.col.off = false; }
+  }
+  function startGame(save) {
+    clearWorld();
+    const F = G.F;
+    if (save) {
+      F.obj = save.f.obj; F.docs = new Set(save.f.docs); F.visited = new Set(save.f.visited); F.unlocked = new Set(save.f.unlocked);
+      F.taken = new Set(save.f.taken); F.drops = save.f.drops || []; F.kills = save.f.kills || 0; F.seed = save.f.seed;
+      G.P = Object.assign(newPlayer(), save.p, { hiddenSeen: new Set(), hidden: null, dead: false, vy: 0 });
+      Inv.restore(save.inv); G.time = save.t || 0;
+    } else {
+      F.obj = 0; F.docs = new Set(); F.visited = new Set(); F.unlocked = new Set(); F.taken = new Set(); F.drops = []; F.kills = 0; F.seed = (Math.random() * 1e9) | 0;
+      G.P = newPlayer(); Inv.reset(); G.time = 0;
+    }
+    for (const it of G.inter) if (it.type === 'door' && F.unlocked.has(it.id)) { it.mesh.visible = false; it.col.off = true; }
+    G.buildNav();
+    spawnLoot(F.seed);
+    ENEMY_SPAWN.forEach(([x, z], i) => {
+      const e = new G.Prisoner(i, x, z);
+      if (save && save.en && save.en[i]) { const s = save.en[i]; e.x = s.x; e.z = s.z; e.hp = s.hp; e.dead = s.dead; e.face = s.face || 0; if (e.dead) { e.state = 'dead'; e.fall = 1; } }
+      G.enemies.push(e);
+    });
+    G.state = 'play'; G.ui = null; UI.open(null);
+    G.lockHint = G.view !== 'iso' && !document.pointerLockElement;
+    G.post.uniforms.fade.value = 0;
+    UI.objective(G.OBJ[F.obj].t);
+  }
+  G.startGame = startGame;
+  function snapshot() {
+    const P = G.P;
+    return {
+      v: 1, t: G.time, when: Date.now(), room: (G.roomAt(P.x, P.z) || { name: 'Exterior' }).name, ink: Inv.count('tinta'),
+      p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, face: P.face, stance: P.stance, hp: P.hp, adr: P.adr, armor: Object.assign({}, P.armor), wep: P.wep, mag: Object.assign({}, P.mag), bat: P.bat, flash: P.flash, lighter: P.lighter },
+      inv: Inv.dump(), en: G.enemies.map((e) => ({ x: e.x, z: e.z, hp: e.hp, dead: e.dead, face: e.face })),
+      f: { obj: G.F.obj, docs: [...G.F.docs], visited: [...G.F.visited], unlocked: [...G.F.unlocked], taken: [...G.F.taken], drops: G.F.drops, kills: G.F.kills, seed: G.F.seed },
+    };
+  }
+  const mem = {};
+  G.readSlot = (i) => { try { const s = localStorage.getItem('ceniza.slot' + i); if (s) return JSON.parse(s); } catch (e) {} return mem[i] || null; };
+  G.anyChasing = () => G.enemies.some((e) => !e.dead && e.state === 'chase');
+  G.saveGame = function (slot) {
+    if (G.state !== 'play') return 'No hay partida en curso.';
+    if (!Inv.has('pluma')) return 'Necesitas la pluma para escribir.';
+    if (!Inv.has('tinta')) return 'No te quedan cargas de tinta.';
+    if (G.anyChasing()) return 'No puedes escribir mientras te persiguen.';
+    Inv.take('tinta', 1);
+    const s = snapshot(); mem[slot] = s;
+    try { localStorage.setItem('ceniza.slot' + slot, JSON.stringify(s)); } catch (e) {}
+    A.play('save');
+    return null;
+  };
+  G.loadGame = function (slot) { const s = G.readSlot(slot); if (!s) return; startGame(s); UI.log('Partida cargada.'); };
+
+  // ---------- Ajustes ----------
+  G.applySettings = function () {
+    A.vol(); G.resize(); G.saveCfg();
+  };
+  G.setView = function (v) {
+    G.view = v; G.setClip(v === 'iso'); G.ceil.visible = v !== 'iso';
+    if (v === 'iso' && document.pointerLockElement) document.exitPointerLock();
+    if (v !== 'iso') G.P.yaw = G.P.face;
+    UI.log(v === 'fp' ? 'Cámara: primera persona' : v === 'tp' ? 'Cámara: tercera persona' : 'Cámara: isométrica fija');
+  };
+
+  // ---------- Objetos: usar, tirar, curar ----------
+  G.useItem = function (it) {
+    const d = I[it.id], P = G.P;
+    if (d.heal) return heal(it.id);
+    if (d.wep) { P.wep = d.wep; UI.log('Equipas: ' + d.n); A.play('click'); return; }
+    switch (d.use) {
+      case 'flash': toggleFlash(); break;
+      case 'lighter': toggleLighter(); break;
+      case 'cam': toggleCam(); break;
+      case 'diary': UI.openDiary(0); break;
+      case 'battery': if (P.bat >= 99) UI.log('La batería ya está llena.'); else { Inv.take('bateria', 1); P.bat = 100; UI.log('Cámara recargada al 100%.'); A.play('beep'); } break;
+      default: UI.log('Esto no se usa directamente. Sirve en el taller del diario.');
+    }
+  };
+  function heal(id) {
+    const P = G.P;
+    if (P.hp >= 100) { UI.log('Tu vida ya está completa.'); return; }
+    if (!Inv.take(id, 1)) return;
+    const v = I[id].heal; P.hp = Math.min(100, P.hp + v); A.play('heal'); UI.log(I[id].n + ': +' + v + ' de vida.');
+  }
+  function quickHeal() {
+    const P = G.P, miss = 100 - P.hp;
+    if (miss <= 0) { UI.log('Tu vida ya está completa.'); return; }
+    const opts = ['inyeccion', 'vendas', 'botiquin'].filter((id) => Inv.has(id));
+    if (!opts.length) { UI.log('No tienes curaciones.'); return; }
+    opts.sort((a, b) => Math.abs(I[a].heal - miss) - Math.abs(I[b].heal - miss));
+    heal(opts[0]);
+  }
+  G.dropItem = function (it) {
+    const P = G.P;
+    Inv.remove(it);
+    const fx = -Math.sin(P.face), fz = -Math.cos(P.face);
+    const d = { id: it.id, q: it.q, x: P.x + fx * 0.7, z: P.z + fz * 0.7 };
+    G.F.drops.push(d);
+    spawnItem(d.id, d.q, d.x, d.z, P.y, null).drop = d;
+    UI.log('Tiras: ' + I[it.id].n + (it.q > 1 ? ' ×' + it.q : ''));
+    if (I[it.id].wep === P.wep && !Inv.has(it.id)) P.wep = 'puno';
+    if (it.id === 'linterna') P.flash = false;
+    if (it.id === 'encendedor') P.lighter = false;
+    if (it.id === 'camara') { P.camOn = false; P.nv = false; }
+  };
+  G.craft = function (i) {
+    const r = G.RECIPES[i], P = G.P;
+    for (const [id, q] of Object.entries(r.req)) if (Inv.count(id) < q) return;
+    if (r.give && !Inv.canAdd(r.give[0], r.give[1])) { UI.log('No hay espacio en el inventario.'); return; }
+    for (const [id, q] of Object.entries(r.req)) Inv.take(id, q);
+    if (r.give) { Inv.add(r.give[0], r.give[1]); if (r.give[0] === 'pistola') P.mag.pistola = 4; if (r.give[0] === 'escopeta') P.mag.escopeta = 2; }
+    if (r.armor) P.armor[r.armor[0]] = r.armor[1];
+    A.play('craft'); UI.log('Fabricado: ' + r.n);
+  };
+  function toggleFlash() { const P = G.P; if (!Inv.has('linterna')) { UI.log('No tienes linterna.'); return; } P.flash = !P.flash; A.play('flash'); }
+  function toggleLighter() { const P = G.P; if (!Inv.has('encendedor')) { UI.log('No tienes encendedor.'); return; } P.lighter = !P.lighter; if (P.lighter) A.play('lighter'); }
+  function toggleCam() { const P = G.P; if (!Inv.has('camara')) { UI.log('No tienes cámara.'); return; } P.camOn = !P.camOn; if (!P.camOn) P.nv = false; A.play('beep'); }
+  function toggleNv() {
+    const P = G.P; if (!P.camOn) { UI.log('Equipa la cámara para usar la visión nocturna.'); return; }
+    if (P.bat <= 0) { UI.log('Batería agotada.'); return; } P.nv = !P.nv; A.play('nv');
+  }
+  function weapons() { return ['puno', 'cuchillo', 'pistola', 'escopeta'].filter((w) => w === 'puno' || Inv.has(w)); }
+  function setWep(w) { if (!weapons().includes(w)) { UI.log('No tienes ' + (w === 'pistola' ? 'pistola' : w === 'escopeta' ? 'escopeta' : 'cuchillo') + '.'); return; } G.P.wep = w; A.play('click'); }
+  function cycleWep(d) { const ws = weapons(), i = ws.indexOf(G.P.wep); G.P.wep = ws[(i + d + ws.length) % ws.length]; A.play('click'); }
+
+  // ---------- Combate ----------
+  const WEP = {
+    puno: { body: 5, head: 15, cd: 0.45, range: 1.6 },
+    cuchillo: { body: 10, head: 30, cd: 0.55, range: 1.85 },
+    pistola: { body: 25, head: 50, cd: 0.35, range: 32, gun: 'bala9', mag: 8 },
+    escopeta: { body: 50, head: 100, cd: 1.0, range: 15, gun: 'cartucho', mag: 4 },
+  };
+  const ray = new THREE.Ray(), v3 = new THREE.Vector3(), box3 = new THREE.Box3(), sph = new THREE.Sphere();
+  function pickTarget(w, aimHead) {
+    const P = G.P, def = WEP[w], alive = G.enemies.filter((e) => !e.dead);
+    let best = null;
+    if (G.view === 'iso') {
+      const fx = -Math.sin(P.face), fz = -Math.cos(P.face), cone = def.gun ? 0.97 : 0.7;
+      for (const e of alive) {
+        const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz);
+        if (d > def.range + 0.4) continue; if ((dx * fx + dz * fz) / (d || 1) < cone && d > 0.6) continue;
+        if (def.gun && !G.los(P.x, P.z, e.x, e.z)) continue;
+        if (!best || d < best.d) best = { e, d, head: aimHead, pt: new THREE.Vector3(e.x, aimHead ? 1.8 : 1, e.z) };
+      }
+      return best;
+    }
+    G.cam.getWorldPosition(v3); ray.origin.copy(v3); G.cam.getWorldDirection(ray.direction);
+    for (const e of alive) {
+      const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz);
+      if (d > def.range + 0.4) continue;
+      sph.set(e.headPos(), 0.27);
+      let hit = ray.intersectSphere(sph, new THREE.Vector3()), head = true;
+      if (!hit) { box3.min.set(e.x - 0.45, 0, e.z - 0.45); box3.max.set(e.x + 0.45, 1.55, e.z + 0.45); hit = ray.intersectBox(box3, new THREE.Vector3()); head = false; }
+      if (!hit) continue;
+      if (def.gun && !G.los(P.x, P.z, e.x, e.z)) continue;
+      if (!best || d < best.d) best = { e, d, head, pt: hit };
+    }
+    if (!best && !def.gun) { // golpe cuerpo a cuerpo indulgente
+      const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
+      for (const e of alive) { const dx = e.x - P.x, dz = e.z - P.z, d = Math.hypot(dx, dz); if (d < def.range && (dx * fx + dz * fz) / (d || 1) > 0.75 && (!best || d < best.d)) best = { e, d, head: false }; }
+    }
+    return best;
+  }
+  function attack() {
+    const P = G.P, w = P.wep, def = WEP[w];
+    if (P.atkT > 0 || P.hidden) return;
+    if (def.gun) {
+      if (P.mag[w] <= 0) { A.play('click'); P.atkT = 0.3; if (Inv.has(def.gun)) reload(); else UI.log('Sin munición.'); return; }
+      P.mag[w]--; A.play(w === 'pistola' ? 'shot' : 'shotgun'); noise(P.x, P.z, 32); G.muzzle = 0.06;
+    } else A.play('swing');
+    P.atkT = def.cd; P.atkAnim = 1;
+    const t = pickTarget(w, G.view === 'iso' ? P.aiming : false);
+    if (t) {
+      let dmg = t.head ? def.head : def.body;
+      if (!def.gun && P.boost > 0) dmg *= 2;
+      t.e.damage(dmg, t.head, P);
+      if (!def.gun) A.play(w === 'cuchillo' ? 'slash' : 'punch', t.e.x, t.e.z);
+      UI.log((t.head ? '¡A la cabeza! ' : '') + '−' + dmg);
+      if (!def.gun) noise(P.x, P.z, 6);
+    }
+  }
+  function reload() {
+    const P = G.P, def = WEP[P.wep]; if (!def.gun) return;
+    const need = def.mag - P.mag[P.wep], have = Inv.count(def.gun); if (need <= 0) return; if (!have) { UI.log('Sin munición.'); return; }
+    const k = Math.min(need, have); Inv.take(def.gun, k); P.mag[P.wep] += k; P.atkT = 1.0; A.play('reload');
+  }
+  G.onKill = function () { G.F.kills++; UI.log('El prisionero cae.'); };
+  G.hurtPlayer = function (base, src) {
+    const P = G.P; if (P.dead) return;
+    const d = Math.ceil(base / Math.max(1, G.armorTotal()));
+    P.hp = Math.max(0, P.hp - d); P.adr = Math.min(100, P.adr + 12); G.dmgFlash = 1;
+    A.play('hurt'); UI.log('Recibes ' + d + ' de daño.');
+    if (P.hidden) exitLocker(true);
+    if (P.hp <= 0) die();
+  };
+  function noise(x, z, r) { for (const e of G.enemies) if (!e.dead && e.state !== 'chase' && Math.hypot(e.x - x, e.z - z) < r) e.alert(x, z, false); }
+  G.noise = noise;
+  function die() {
+    const P = G.P; P.dead = true; G.state = 'dead';
+    if (document.pointerLockElement) document.exitPointerLock();
+    setTimeout(() => {
+      UI.screen(`<div class="scr"><h1>HAS MUERTO</h1><p>La campana sigue sonando en el pasillo.</p><div class="col">${UI.slotButtons()}<button data-new="1">Volver a empezar</button><button data-title="1">Menú principal</button></div></div>`);
+    }, 1400);
+  }
+
+  // ---------- Lanzar ----------
+  function throwItem() {
+    const P = G.P, id = Inv.has('botella') ? 'botella' : Inv.has('ladrillo') ? 'ladrillo' : null;
+    if (!id) { UI.log('No tienes nada para lanzar (ladrillos o botellas).'); return; }
+    Inv.take(id, 1); A.play('throw');
+    let dir;
+    if (G.view === 'iso') dir = new THREE.Vector3(-Math.sin(P.face), 0.35, -Math.cos(P.face));
+    else { dir = new THREE.Vector3(); G.cam.getWorldDirection(dir); dir.y += 0.25; }
+    dir.normalize().multiplyScalar(11);
+    const mesh = new THREE.Mesh(G.boxGeo(id === 'botella' ? 0.07 : 0.2, id === 'botella' ? 0.25 : 0.1, id === 'botella' ? 0.07 : 0.1, 0.5), id === 'botella' ? G.M.rock : G.M.brick);
+    mesh.position.set(P.x - Math.sin(P.face) * 0.4, P.y + P.eye - 0.2, P.z - Math.cos(P.face) * 0.4);
+    G.scene.add(mesh);
+    G.projs.push({ id, mesh, v: dir, life: 4 });
+  }
+  function updateProjs(dt) {
+    for (let i = G.projs.length - 1; i >= 0; i--) {
+      const p = G.projs[i], m = p.mesh;
+      p.v.y -= 14 * dt; p.life -= dt;
+      const nx = m.position.x + p.v.x * dt, ny = m.position.y + p.v.y * dt, nz = m.position.z + p.v.z * dt;
+      m.rotation.x += dt * 9; m.rotation.z += dt * 6;
+      let hit = ny <= 0.05 || G.pointBlocked(nx, ny, nz) || p.life <= 0;
+      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - nx, e.z - nz) < 0.5 && ny < 2) { hit = true; e.damage(5, ny > 1.6, G.P); }
+      if (!hit) { m.position.set(nx, ny, nz); continue; }
+      const x = m.position.x, z = m.position.z;
+      G.scene.remove(m); G.projs.splice(i, 1);
+      if (p.id === 'botella') { A.play('glass', x, z); noise(x, z, 18); }
+      else { A.play('thud', x, z); noise(x, z, 14); const d = { id: 'ladrillo', q: 1, x, z }; G.F.drops.push(d); spawnItem('ladrillo', 1, x, z, 0, null).drop = d; }
+    }
+  }
+
+  // ---------- Interacción ----------
+  let focus = null;
+  function findInteract() {
+    const P = G.P, fx = -Math.sin(P.face), fz = -Math.cos(P.face);
+    let best = null, bs = 1e9;
+    for (const it of G.inter) {
+      if (it.gone) continue;
+      const dx = it.x - P.x, dz = it.z - P.z, d = Math.hypot(dx, dz);
+      const r = it.type === 'msg' ? 2.4 : it.type === 'door' ? 2.0 : it.type === 'locker' ? 1.1 : 1.7;
+      if (d > r) continue;
+      const dot = (dx * fx + dz * fz) / (d || 1);
+      if (d > 0.7 && dot < 0.35) continue;
+      const s = d - dot * 0.8 + (it.type === 'msg' ? 1 : 0);
+      if (s < bs) { bs = s; best = it; }
+    }
+    return best;
+  }
+  function promptFor(it) {
+    const key = pad.on && G.time - pad.used < 5 ? '[X]' : '[E]';
+    if (it.type === 'item') return key + ' Recoger ' + I[it.id].n + (it.q > 1 ? ' ×' + it.q : '');
+    if (it.type === 'locker') return key + ' Esconderse en el casillero';
+    if (it.type === 'doc') return key + ' Leer documento';
+    if (it.type === 'door') return key + (Inv.has(it.need) ? ' Abrir con ' + I[it.need].n : ' Revisar la puerta');
+    return key + ' Revisar';
+  }
+  function interact(it) {
+    const P = G.P;
+    if (it.type === 'item') {
+      const left = Inv.add(it.id, it.q);
+      if (left === it.q) { UI.log('Inventario lleno. Reacomoda o tira algo (Tab).'); A.play('locked'); return; }
+      A.play('pickup');
+      UI.log('Recoges: ' + I[it.id].n + (it.q - left > 1 ? ' ×' + (it.q - left) : ''));
+      if (left > 0) { it.q = left; return; }
+      it.gone = true; G.scene.remove(it.mesh);
+      if (it.key) G.F.taken.add(it.key);
+      if (it.drop) G.F.drops = G.F.drops.filter((d) => d !== it.drop);
+      G.inter = G.inter.filter((o) => o !== it);
+      if (it.id === 'llave_dir') advance(2);
+      if (it.id === 'llave_sot') advance(3);
+      if (I[it.id].wep && P.wep === 'puno') P.wep = I[it.id].wep;
+    } else if (it.type === 'locker') enterLocker(it);
+    else if (it.type === 'doc') { G.F.docs.add(it.id); UI.readDoc(it.id); if (it.id === 'traslado' || it.id === 'doctor') advance(Math.max(G.F.obj, 1)); }
+    else if (it.type === 'door') {
+      if (Inv.has(it.need)) {
+        Inv.take(it.need, 1); it.mesh.visible = false; it.col.off = true; G.F.unlocked.add(it.id); G.buildNav(); A.play('unlock');
+        if (it.id === 'sot') { endGame(); return; }
+        UI.log('La puerta cede.'); it.gone = true;
+      } else { UI.log(it.text); A.play('locked'); }
+    } else if (it.type === 'msg') UI.log(it.text);
+  }
+  function advance(n) { if (n > G.F.obj && n < G.OBJ.length) { G.F.obj = n; UI.objective(G.OBJ[n].t); A.play('page'); } }
+
+  // Casilleros
+  function enterLocker(l) {
+    const P = G.P;
+    P.hidden = l; P.flash = false; P.lighter = false; P.stance = 'stand'; P.h = 1.8;
+    P.hiddenSeen = new Set(G.enemies.filter((e) => !e.dead && e.state === 'chase' && G.los(e.x, e.z, P.x, P.z) && Math.hypot(e.x - P.x, e.z - P.z) < 9).map((e) => e.id));
+    P.lockYaw = l.face > 0 ? Math.PI : 0; P.yaw = P.lockYaw; P.pitch = 0;
+    P.x = l.lx; P.z = l.lz; A.play('locker'); UI.log('Te escondes. [E] para salir.');
+  }
+  function exitLocker(forced) {
+    const P = G.P, l = P.hidden; if (!l) return;
+    P.hidden = null; P.x = l.x; P.z = l.z; P.face = P.yaw; A.play('locker');
+    if (forced) UI.log('¡Te sacaron del casillero!');
+  }
+
+  // ---------- Final ----------
+  function endGame() {
+    G.state = 'end'; if (document.pointerLockElement) document.exitPointerLock();
+    let f = 0; const id = setInterval(() => { f += 0.05; G.post.uniforms.fade.value = Math.min(1, f); if (f >= 1) { clearInterval(id); showEnd(); } }, 50);
+  }
+  function showEnd() {
+    const m = Math.floor(G.time / 60), s = Math.floor(G.time % 60);
+    UI.screen(`<div class="scr"><h1>La reja cede</h1><p>Debajo, la escalera respira. Bajas.</p><p><b>Fin de la planta baja.</b> Sótano 1: próximamente.</p>
+      <p class="dim">Tiempo ${m} min ${s} s · documentos ${G.F.docs.size}/${Object.keys(G.DOCS).length} · prisioneros abatidos ${G.F.kills} · armadura ${G.armorTotal()}/10</p>
+      <div class="col"><button data-new="1">Jugar de nuevo</button><button data-title="1">Menú principal</button></div></div>`);
+  }
+
+  // ---------- Actualización del jugador ----------
+  const tmp = { x: 0, z: 0 };
+  function tryStance(s) {
+    const P = G.P, H = { stand: 1.8, crouch: 1.15, prone: 0.5 }[s];
+    if (H > P.h + 0.01 && G.headBlocked(P.x, P.z, 0.28, P.y + P.h, P.y + H)) { UI.log('No hay espacio para levantarte.'); return false; }
+    P.stance = s; return true;
+  }
+  function updatePlayer(dt) {
+    const P = G.P;
+    const lookX = pad.ax[2], lookY = pad.ax[3];
+    if (P.hidden) {
+      const s = 0.0022 * G.S.sens;
+      P.yaw = P.lockYaw + G.clamp(P.yaw - P.lockYaw - mdx * s - lookX * 1.5 * dt, -0.6, 0.6);
+      P.pitch = G.clamp(P.pitch - mdy * s * (G.S.invY ? -1 : 1) - lookY * dt, -0.4, 0.4);
+      if (act('use')) exitLocker(false);
+      P.face = P.yaw; P.moveAmt = 0;
+      return;
+    }
+    // Mirar
+    if (G.view !== 'iso') {
+      const s = 0.0022 * G.S.sens * (P.aiming ? 0.6 : 1), inv = G.S.invY ? -1 : 1;
+      P.yaw -= mdx * s + lookX * 2.6 * G.S.pad * dt;
+      P.pitch -= (mdy * s + lookY * 2.0 * G.S.pad * dt) * inv;
+      if (K.ArrowLeft) P.yaw += 2 * dt; if (K.ArrowRight) P.yaw -= 2 * dt;
+      if (K.ArrowUp) P.pitch += 1.5 * dt; if (K.ArrowDown) P.pitch -= 1.5 * dt;
+      P.pitch = G.clamp(P.pitch, -1.35, 1.35);
+      P.face = P.yaw;
+    }
+    // Postura
+    if (act('crouch')) tryStance(P.stance === 'crouch' ? 'stand' : 'crouch');
+    if (act('prone')) tryStance(P.stance === 'prone' ? 'crouch' : 'prone');
+    if (pad.b[1]) { pad.bHeld += dt; if (pad.bHeld > 0.35 && !pad.bProne) { pad.bProne = true; tryStance(P.stance === 'prone' ? 'crouch' : 'prone'); } }
+    else { if (pad.prev[1] && !pad.bProne) tryStance(P.stance === 'crouch' ? 'stand' : 'crouch'); pad.bHeld = 0; pad.bProne = false; }
+    const onGround = P.y <= G.groundAt(P.x, P.z, P.y, 0.3) + 0.02 && P.vy <= 0;
+    if (act('jump')) { if (P.stance !== 'stand') tryStance(P.stance === 'prone' ? 'crouch' : 'stand'); else if (onGround) { P.vy = 5.6; A.play('jump'); } }
+    // Movimiento
+    let mx = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + pad.ax[0], mz = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) - pad.ax[1];
+    const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
+    if (pp(10)) pad.runT = !pad.runT; if (ml < 0.2) pad.runT = false;
+    const run = (K.ShiftLeft || K.ShiftRight || pad.runT) && P.stance === 'stand' && mz > 0.1;
+    P.run = run;
+    let spd = P.stance === 'prone' ? 0.75 : P.stance === 'crouch' ? 1.5 : run ? 4.6 : 2.6;
+    if (P.boost > 0) spd *= 1.25; if (P.aiming) spd *= 0.6; if (P.y > 0.05 && P.vy !== 0) spd *= 0.9;
+    const yawM = G.view === 'iso' ? ISO_YAW : P.yaw;
+    const fx = -Math.sin(yawM), fz = -Math.cos(yawM), rx = Math.cos(yawM), rz = -Math.sin(yawM);
+    const vx = (fx * mz + rx * mx) * spd, vz = (fz * mz + rz * mx) * spd;
+    // Orientación en isométrica
+    if (G.view === 'iso') {
+      let tf = null;
+      if (Math.hypot(lookX, lookY) > 0.3) { const dx = rx * lookX - fx * lookY, dz = rz * lookX - fz * lookY; tf = Math.atan2(-dx, -dz); }
+      else if (G.time - mouseIso.t < 1.5 && G.time - pad.used > 1) {
+        const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2(mouseIso.x, mouseIso.y), G.cam);
+        const t = (1 - rc.ray.origin.y) / rc.ray.direction.y;
+        if (t > 0) { const gx = rc.ray.origin.x + rc.ray.direction.x * t, gz = rc.ray.origin.z + rc.ray.direction.z * t; tf = Math.atan2(-(gx - P.x), -(gz - P.z)); }
+      } else if (ml > 0.2) tf = Math.atan2(-vx, -vz);
+      if (tf != null) { let d = tf - P.face; d = Math.atan2(Math.sin(d), Math.cos(d)); P.face += d * Math.min(1, dt * 14); }
+    }
+    tmp.x = P.x + vx * dt; tmp.z = P.z + vz * dt;
+    G.collide(tmp, 0.3, P.y, P.y + P.h);
+    const moved = Math.hypot(tmp.x - P.x, tmp.z - P.z);
+    P.x = tmp.x; P.z = tmp.z;
+    // Vertical
+    const gr = G.groundAt(P.x, P.z, P.y, 0.3);
+    if (P.y > gr + 0.01 || P.vy > 0) {
+      P.vy -= 15 * dt; P.y += P.vy * dt;
+      if (P.y <= gr) { if (P.vy < -4) { A.play('land'); noise(P.x, P.z, 7); } P.y = gr; P.vy = 0; }
+    } else { P.y += (gr - P.y) * Math.min(1, dt * 15); P.vy = 0; }
+    const th = { stand: 1.8, crouch: 1.15, prone: 0.5 }[P.stance];
+    P.h += (th - P.h) * Math.min(1, dt * 10); P.eye = P.stance === 'prone' ? 0.38 : P.h * 0.91;
+    // Pasos y ruido
+    P.moveAmt += ((moved / dt > 0.2 ? 1 : 0) - P.moveAmt) * Math.min(1, dt * 8);
+    P.walkPh += moved * (P.stance === 'prone' ? 4 : 2.6);
+    P.stepD += moved;
+    const stepLen = run ? 1.5 : P.stance === 'stand' ? 1.0 : 0.9;
+    if (P.stepD > stepLen && onGround) {
+      P.stepD = 0;
+      const room = G.roomAt(P.x, P.z), out = room && room.out;
+      if (P.stance === 'stand') { A.play(out ? 'stepOut' : 'step'); noise(P.x, P.z, run ? 11 : 4.5); }
+      else { A.play('stepSoft'); noise(P.x, P.z, P.stance === 'crouch' ? 1.6 : 1); }
+    }
+    // Límites del mapa
+    P.x = G.clamp(P.x, -46.5, 45.6); P.z = G.clamp(P.z, -41.3, 38.8);
+  }
+
+  // ---------- Cámara ----------
+  const fwd = new THREE.Vector3();
+  function updateCamera(dt) {
+    const P = G.P, cam = G.cam;
+    const bob = G.view === 'fp' ? Math.sin(P.walkPh * 2) * 0.035 * P.moveAmt : 0;
+    let fov = G.S.fov;
+    if (P.aiming && G.view !== 'iso') fov *= 0.78;
+    if (P.camOn && wheelZoom > 0) fov /= 1 + wheelZoom;
+    if (G.view === 'iso') {
+      cam.fov = 38; cam.position.set(P.x + 12, 17, P.z + 12); cam.lookAt(P.x, 0.6, P.z);
+      G.scene.fog.near = 20 * G.S.fog; G.scene.fog.far = 48 * G.S.fog;
+    } else {
+      cam.fov = fov;
+      fwd.set(-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch));
+      const ey = P.y + P.eye + bob;
+      if (G.view === 'fp' || P.hidden) {
+        cam.position.set(P.x, ey, P.z);
+        if (P.stance === 'prone' && !P.hidden) cam.position.add(new THREE.Vector3(-Math.sin(P.yaw) * 0.55, 0, -Math.cos(P.yaw) * 0.55));
+      } else {
+        const rx = Math.cos(P.yaw) * 0.5, rz = -Math.sin(P.yaw) * 0.5;
+        const tx = P.x + rx, ty = ey + 0.15, tz = P.z + rz;
+        let d = 2.9;
+        for (let t = 0.2; t < 2.9; t += 0.1) { if (G.pointBlocked(tx - fwd.x * t, ty - fwd.y * t, tz - fwd.z * t)) { d = Math.max(0.3, t - 0.25); break; } }
+        cam.position.set(tx - fwd.x * d, Math.max(0.2, ty - fwd.y * d), tz - fwd.z * d);
+      }
+      cam.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
+      G.scene.fog.near = 3 * G.S.fog; G.scene.fog.far = 30 * G.S.fog;
+    }
+    cam.updateProjectionMatrix();
+    A.listener.x = P.x; A.listener.z = P.z; A.listener.yaw = G.view === 'iso' ? ISO_YAW : P.yaw;
+  }
+  let wheelZoom = 0;
+
+  // ---------- Luces del jugador ----------
+  function updateLights(dt) {
+    const P = G.P;
+    const hasFl = P.flash && Inv.has('linterna') && !P.hidden;
+    flash.visible = hasFl; flash.intensity = hasFl ? 2.4 + Math.sin(G.time * 31) * 0.04 : 0;
+    let o, d;
+    if (G.view === 'iso') { o = new THREE.Vector3(P.x - Math.sin(P.face) * 0.3, P.y + Math.max(0.4, P.h * 0.78), P.z - Math.cos(P.face) * 0.3); d = new THREE.Vector3(-Math.sin(P.face), -0.22, -Math.cos(P.face)); }
+    else { o = G.cam.position.clone(); d = new THREE.Vector3(); G.cam.getWorldDirection(d); if (G.view === 'tp') o.set(P.x - Math.sin(P.yaw) * 0.3 + Math.cos(P.yaw) * 0.2, P.y + P.eye - 0.2, P.z - Math.cos(P.yaw) * 0.3 - Math.sin(P.yaw) * 0.2); else o.add(new THREE.Vector3(Math.cos(P.yaw) * 0.15, -0.12, -Math.sin(P.yaw) * 0.15)); }
+    flash.position.copy(o); flash.target.position.copy(o).add(d.multiplyScalar(10));
+    const li = P.lighter && Inv.has('encendedor') && !P.hidden;
+    lighter.intensity = li ? 1.25 + Math.sin(G.time * 23) * 0.15 + Math.sin(G.time * 7.3) * 0.1 : 0;
+    lighter.position.set(P.x - Math.sin(P.face) * 0.4 - Math.cos(P.face) * 0.2, P.y + Math.max(0.3, P.eye - 0.3), P.z - Math.cos(P.face) * 0.4 + Math.sin(P.face) * 0.2);
+    // Cámara y visión nocturna
+    if (P.camOn) { P.bat = Math.max(0, P.bat - dt * (P.nv ? 0.75 : 0.08)); if (P.bat <= 0 && P.nv) { P.nv = false; UI.log('Batería agotada. Busca baterías.'); } }
+    nvLight.intensity = P.nv ? 0.55 : 0;
+    amb.intensity = G.view === 'iso' ? 0.85 : 0.5;
+    if (G.view === 'iso') { fill.intensity = 1.1; fill.distance = 10; fill.position.set(P.x, P.y + 3, P.z); }
+    else if (G.view === 'tp' && !P.hidden) { fill.intensity = 1.0; fill.distance = 5; fill.position.copy(G.cam.position); }
+    else fill.intensity = 0;
+    G.post.uniforms.nv.value = P.nv ? 1 : 0; G.post.uniforms.camOn.value = P.camOn ? 1 : 0;
+    for (const l of G.lights) {
+      const f = Math.sin(G.time * 13 + l.ph) * Math.sin(G.time * 3.1 + l.ph * 2);
+      const off = !l.tv && Math.sin(G.time * 0.7 + l.ph) > 0.85 && f > 0;
+      l.L.intensity = off ? 0.05 : l.base * (0.85 + f * 0.15);
+      if (l.b) l.b.material.color.setHex(off ? 0x302010 : 0xffd9a0);
+    }
+  }
+
+  // ---------- Modelo y arma en primera persona ----------
+  function updateModels(dt) {
+    const P = G.P;
+    pModel.root.visible = G.view !== 'fp' && !P.hidden;
+    pModel.root.position.set(P.x, P.y, P.z); pModel.root.rotation.y = P.face;
+    P.gunOut = (P.wep === 'pistola' || P.wep === 'escopeta') && P.aiming;
+    G.animPlayer(pModel, P, dt);
+    const showVm = G.view === 'fp' && !P.hidden && !P.camOn;
+    vm.vm.visible = showVm;
+    if (showVm) {
+      const sw = Math.sin(P.walkPh * 2) * 0.01 * P.moveAmt, k = P.atkAnim;
+      const thrust = k > 0 ? Math.sin(k * Math.PI) * 0.18 : 0;
+      vm.arm.visible = vm.glove.visible = P.wep === 'puno' || P.wep === 'cuchillo';
+      vm.knife.visible = P.wep === 'cuchillo'; vm.pistol.visible = P.wep === 'pistola'; vm.shotgun.visible = P.wep === 'escopeta';
+      vm.arm.position.set(0.22, -0.2 + sw, -0.3 - thrust); vm.glove.position.set(0.22, -0.19 + sw, -0.52 - thrust); vm.knife.position.set(0.22, -0.16 + sw, -0.66 - thrust);
+      vm.pistol.position.set(P.aiming ? 0.0 : 0.2, P.aiming ? -0.1 : -0.14 + sw, -0.55 + (G.muzzle > 0 ? 0.04 : 0));
+      vm.shotgun.position.set(P.aiming ? 0.02 : 0.18, P.aiming ? -0.12 : -0.17 + sw, -0.5 + (G.muzzle > 0 ? 0.06 : 0));
+      const li = P.lighter && Inv.has('encendedor');
+      vm.lArm.visible = vm.lighter.visible = vm.flame.visible = li;
+      vm.flame.scale.y = 0.8 + Math.random() * 0.5;
+      const lv = 0.25 + (P.flash ? 0.35 : 0) + (li ? 0.3 : 0) + (P.nv ? 0.5 : 0);
+      for (const m of vm.mats) m.material.color.setScalar(0).lerp(new THREE.Color(m === vm.knife ? 0x9a988e : m === vm.lighter ? 0x7a3a1c : 0x2a2724), 1).multiplyScalar(lv * 1.1);
+    }
+  }
+
+  // ---------- Bucle ----------
+  let last = performance.now(), muzzleL;
+  G.dmgFlash = 0; G.muzzle = 0;
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    pollPad();
+    handleGlobalInput();
+    if (G.state === 'play' && !G.ui) {
+      G.time += dt;
+      tick(dt);
+    } else if (G.state === 'dead') {
+      G.time += dt; G.P.y = Math.max(-1, G.P.y); G.P.pitch = Math.min(0.9, G.P.pitch + dt);
+      for (const e of G.enemies) e.update(dt);
+    }
+    if (G.state === 'title') { G.time += dt; titleCam(dt); }
+    G.updateParticles(dt);
+    G.dmgFlash = Math.max(0, G.dmgFlash - dt * 1.6);
+    G.post.uniforms.dmg.value = Math.max(G.dmgFlash, G.P.hp < 30 && G.state === 'play' ? 0.35 + Math.sin(G.time * 4) * 0.1 : 0);
+    G.post.uniforms.boost.value = G.P.boost > 0 ? 0.6 + Math.sin(G.time * 8) * 0.2 : 0;
+    G.post.uniforms.t.value = G.time;
+    if (Math.floor(G.time * 12) !== Math.floor((G.time - dt) * 12)) G.updateScreens();
+    for (const it of G.inter) if (it.type === 'item' && it.mesh) { it.mesh.position.y = it.y + Math.sin(G.time * 2 + it.ph) * 0.03; it.mesh.material.color.setScalar(0.55 + Math.max(0, Math.sin(G.time * 3 + it.ph)) * 0.35); }
+    if (muzzleL) { G.muzzle -= dt; muzzleL.intensity = G.muzzle > 0 ? 3 : 0; muzzleL.position.copy(G.cam.position); }
+    if (G.state === 'play') UI.hud(dt);
+    if (G.ui === 'diary' && UI.tab === 0 && Math.floor(G.time * 4) !== Math.floor((G.time - dt) * 4)) UI.drawMap();
+    G.render();
+    for (const k in KP) KP[k] = false;
+    mdx = mdy = 0; mbp = {}; wheel = 0;
+  }
+  function tick(dt) {
+    const P = G.P;
+    P.aiming = !!(mbtn[2] || (pad.b[6]));
+    updatePlayer(dt);
+    // Acciones
+    if (act('flash')) toggleFlash();
+    if (act('lighter')) toggleLighter();
+    if (act('cam')) toggleCam();
+    if (act('nv')) toggleNv();
+    if (act('view')) G.setView(G.view === 'fp' ? 'tp' : G.view === 'tp' ? 'iso' : 'fp');
+    if (act('throw') && !P.hidden) throwItem();
+    if (KP.KeyH) quickHeal();
+    if (KP.KeyR) reload();
+    for (const [k, w] of [['Digit1', 'puno'], ['Digit2', 'cuchillo'], ['Digit3', 'pistola'], ['Digit4', 'escopeta']]) if (KP[k]) setWep(w);
+    if (wheel && !P.camOn) cycleWep(wheel > 0 ? 1 : -1);
+    if (P.camOn && wheel) wheelZoom = G.clamp(wheelZoom - wheel * 0.25, 0, 1.5);
+    if (!P.camOn) wheelZoom = 0;
+    if (pp(15)) cycleWep(1);
+    if (mbp[0] || pp(7)) attack();
+    if (mbtn[0] && WEP[P.wep].gun === undefined && P.atkT <= 0 && !mbp[0]) { /* sin autoataque */ }
+    P.atkT = Math.max(0, P.atkT - dt); P.atkAnim = Math.max(0, P.atkAnim - dt * 3);
+    // Interacción
+    focus = P.hidden ? null : findInteract();
+    UI.prompt(P.hidden ? (pad.on && G.time - pad.used < 5 ? '[X]' : '[E]') + ' Salir del casillero' : focus ? promptFor(focus) : '');
+    if (!P.hidden && act('use')) { if (focus) interact(focus); else if (pad.b[2] && WEP[P.wep].gun) reload(); }
+    // Enemigos
+    for (const e of G.enemies) e.update(dt);
+    updateProjs(dt);
+    // Adrenalina
+    const chasers = G.enemies.filter((e) => !e.dead && e.state === 'chase' && Math.hypot(e.x - P.x, e.z - P.z) < 9).length;
+    if (P.boost > 0) { P.boost -= dt; if (P.boost <= 0) { P.boost = 0; UI.log('La adrenalina se disipa.'); } }
+    else {
+      if (chasers) P.adr += dt * (3 + chasers * 1.5) * (P.run ? 1.5 : 1); else P.adr -= dt * 1.5;
+      P.adr = G.clamp(P.adr, 0, 100);
+      if (P.adr >= 100) { P.boost = 12; P.adr = 0; A.play('boost'); UI.log('¡ADRENALINA! Más fuerza y velocidad.'); }
+    }
+    // Cuarto actual y objetivo
+    const room = G.roomAt(P.x, P.z);
+    if (room) { if (!G.F.visited.has(room.id)) G.F.visited.add(room.id); if (room.id === 'ves' && G.F.obj === 0) advance(1); }
+    if (G.F.obj === 0 && room && !room.out) advance(1);
+    updateCamera(dt); updateLights(dt); updateModels(dt);
+    A.update(dt, chasers > 0, P.hp);
+  }
+  function handleGlobalInput() {
+    if (G.state === 'title' || G.state === 'end' || G.state === 'dead') {
+      if (G.ui === 'screen' && pad.on) padMenu();
+      return;
+    }
+    if (G.state !== 'play') return;
+    if (G.ui) {
+      if (KP.Escape || pp(1) || (G.ui === 'inv' && (KP.Tab || KP.KeyI || pp(3))) || (G.ui === 'diary' && (KP.KeyJ || pp(9))) || (G.ui === 'doc' && (KP.KeyE || pp(2)))) { UI.close(); return; }
+      if (G.ui === 'diary' && KP.KeyM) { UI.close(); return; }
+      if (G.ui === 'inv') {
+        if (KP.KeyR) UI.rotateDrag();
+        if (KP.ArrowUp || KP.KeyW) UI.invNav('up'); if (KP.ArrowDown || KP.KeyS) UI.invNav('down'); if (KP.ArrowLeft || KP.KeyA) UI.invNav('left'); if (KP.ArrowRight || KP.KeyD) UI.invNav('right');
+        if (KP.Enter || KP.Space) UI.invNav('ok'); if (KP.KeyU) UI.invNav('use'); if (KP.KeyX || KP.Delete) UI.invNav('drop');
+      }
+      if (G.ui === 'diary') { for (let i = 1; i <= 6; i++) if (KP['Digit' + i]) { UI.tab = i - 1; UI.renderDiary(); } if (KP.PageUp) UI.shiftTab(-1); if (KP.PageDown) UI.shiftTab(1); }
+      if (pad.on) padMenu();
+      return;
+    }
+    if (G.P.hidden) { if (act('diary')) UI.openDiary(); return; }
+    if (act('inv')) { UI.openInv(); return; }
+    if (act('map')) { UI.openDiary(0); return; }
+    if (act('diary')) { UI.openDiary(); return; }
+  }
+  function padMenu() {
+    const m = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'ok', 4: 'lb', 5: 'rb' };
+    for (const b in m) if (pp(+b)) UI.padNav(G.ui === 'inv' && b === '4' ? 'rot' : G.ui === 'inv' && b === '5' ? 'drop' : m[b]);
+    if (G.ui === 'inv' && pp(2)) UI.invNav('use');
+    // stick izquierdo como cruceta
+    pad.navT = (pad.navT || 0) - 1 / 60;
+    const ax = pad.ax[0], ay = pad.ax[1];
+    if ((Math.abs(ax) > 0.6 || Math.abs(ay) > 0.6) && pad.navT <= 0) { pad.navT = 0.2; UI.padNav(Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : ay > 0 ? 'down' : 'up'); }
+  }
+
+  // ---------- Título ----------
+  function titleCam(dt) {
+    const t = G.time * 0.05, c = G.cam;
+    c.fov = 60; c.position.set(X(675) + Math.sin(t) * 6, 2.2, Z(1250) + Math.cos(t) * 3); c.lookAt(X(675), 2.2, Z(1100)); c.updateProjectionMatrix();
+    flash.visible = false; G.scene.fog.near = 3; G.scene.fog.far = 40;
+  }
+  function showTitle() {
+    G.state = 'title';
+    UI.screen(`<div class="scr title"><h1>CENIZA</h1><p class="sub">Penitenciaría en ruinas · Planta baja</p>
+      <div class="col"><button data-new="1">Nueva partida</button>${UI.slotButtons()}<button data-help="1">Controles</button></div>
+      <p class="dim">Teclado y ratón o mando. Haz clic en el juego para mirar con el ratón.</p></div>`);
+  }
+  function showHelp() {
+    UI.screen(`<div class="scr"><h2>Controles</h2><div class="ctlwrap">${UI.controls}</div><div class="col"><button data-title="1">Volver</button></div></div>`);
+  }
+  function intro() {
+    G.state = 'intro';
+    UI.screen(`<div class="scr intro"><p>${G.INTRO}</p><div class="col"><button data-go="1">Comenzar</button></div></div>`);
+  }
+  $('screen').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    A.init(); A.play('page');
+    if (b.dataset.new) intro();
+    else if (b.dataset.go) { startGame(null); }
+    else if (b.dataset.l) G.loadGame(+b.dataset.l);
+    else if (b.dataset.help) showHelp();
+    else if (b.dataset.title) { clearWorld(); G.P = newPlayer(); G.post.uniforms.fade.value = 0; showTitle(); }
+  });
+
+  // ---------- Arranque ----------
+  function boot() {
+    G.initRender(canvas);
+    initLights();
+    G.buildWorld();
+    pModel = G.buildPlayer(); G.scene.add(pModel.root);
+    vm = G.buildViewModel(); G.cam.add(vm.vm);
+    muzzleL = new THREE.PointLight(0xffc070, 0, 8, 2); G.scene.add(muzzleL);
+    G.applySettings();
+    $('loading').remove();
+    showTitle();
+    requestAnimationFrame(frame);
+  }
+  try { boot(); } catch (err) { console.error(err); const l = $('loading'); if (l) l.textContent = 'No se pudo iniciar WebGL en este navegador: ' + err.message; }
+})();

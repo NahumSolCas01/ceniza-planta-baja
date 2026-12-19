@@ -1,0 +1,244 @@
+'use strict';
+// Modelos low-poly del operativo (jugador) y del prisionero, más la IA del prisionero.
+(function () {
+  const T = G.T;
+  const am = (tex, o) => G.mat(tex, o, false);
+  const MA = {
+    cloth: am(T.cloth), olive: am(T.olive), black: am(null, { color: 0x2e2b27 }), lens: am(null, { color: 0x3a2a10, emissive: 0x6a4a18 }),
+    steel: am(T.metal), flesh: am(T.flesh), pink: am(T.pink), mouth: am(null, { color: 0x2a0a06 }), teeth: am(null, { color: 0x9a8a50 }),
+    eye: am(null, { color: 0x080404, emissive: 0x200404 }), bell: am(null, { color: 0x8a7030, emissive: 0x201808 }), blood: new THREE.MeshBasicMaterial({ color: 0x5a0a06 }),
+  };
+  const box = (w, h, d) => G.boxGeo(w, h, d, 0.5);
+  function part(geo, m, x, y, z, p) { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; p.add(me); return me; }
+  function cyl(rt, rb, h, s) { return new THREE.CylinderGeometry(rt, rb, h, s || 7); }
+
+  // ---------- Operativo con máscara de gas ----------
+  G.buildPlayer = function () {
+    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const leg = (sx) => {
+      const g = new THREE.Group(); g.position.set(sx * 0.12, 0.92, 0); body.add(g);
+      part(box(0.17, 0.48, 0.2), MA.cloth, 0, -0.24, 0, g);
+      part(box(0.19, 0.16, 0.08), MA.black, 0, -0.5, -0.1, g);
+      part(box(0.15, 0.36, 0.17), MA.cloth, 0, -0.66, 0, g);
+      part(box(0.18, 0.13, 0.3), MA.black, 0, -0.86, -0.05, g);
+      return g;
+    };
+    const legL = leg(-1), legR = leg(1);
+    part(box(0.42, 0.55, 0.25), MA.cloth, 0, 1.2, 0, body);
+    part(box(0.48, 0.46, 0.33), MA.black, 0, 1.24, 0, body);
+    for (const x of [-0.14, 0, 0.14]) part(box(0.11, 0.14, 0.06), MA.olive, x, 1.12, -0.18, body);
+    part(box(0.18, 0.1, 0.05), MA.olive, 0.13, 1.38, -0.18, body);
+    part(box(0.44, 0.1, 0.28), MA.olive, 0, 0.97, 0, body);
+    const arm = (sx) => {
+      const g = new THREE.Group(); g.position.set(sx * 0.31, 1.44, 0); body.add(g);
+      part(box(0.14, 0.32, 0.15), MA.cloth, 0, -0.16, 0, g);
+      part(box(0.16, 0.12, 0.16), MA.black, 0, -0.04, 0, g);
+      part(box(0.12, 0.28, 0.13), MA.cloth, 0, -0.44, 0, g);
+      part(box(0.12, 0.1, 0.13), MA.black, 0, -0.62, 0, g);
+      return g;
+    };
+    const armL = arm(-1), armR = arm(1);
+    const head = new THREE.Group(); head.position.set(0, 1.56, 0); body.add(head);
+    part(box(0.13, 0.08, 0.13), MA.cloth, 0, -0.02, 0, head);
+    const helm = new THREE.SphereGeometry(0.17, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2); part(helm, MA.olive, 0, 0.12, 0.01, head);
+    part(cyl(0.18, 0.18, 0.03, 8), MA.olive, 0, 0.12, 0.01, head);
+    part(box(0.25, 0.2, 0.18), MA.black, 0, 0.06, -0.02, head);
+    for (const x of [-0.065, 0.065]) { const l = part(cyl(0.05, 0.05, 0.04, 8), MA.lens, x, 0.09, -0.12, head); l.rotation.x = Math.PI / 2; }
+    const f = part(cyl(0.065, 0.065, 0.1, 8), MA.steel, 0, -0.02, -0.15, head); f.rotation.x = Math.PI / 2;
+    for (const x of [-0.08, 0.08]) { const h = part(cyl(0.02, 0.02, 0.32, 4), MA.black, x, -0.12, -0.12, head); h.rotation.x = 0.5; }
+    // linterna en el hombro
+    part(box(0.06, 0.06, 0.14), MA.steel, -0.2, 1.42, -0.16, body);
+    return { root, body, legL, legR, armL, armR, head };
+  };
+  G.animPlayer = function (m, P, dt) {
+    const mv = P.moveAmt, ph = P.walkPh;
+    let sw = Math.sin(ph) * 0.7 * mv;
+    m.body.rotation.x = 0; m.body.position.set(0, 0, 0); m.body.scale.set(1, 1, 1);
+    if (P.stance === 'prone') {
+      m.body.rotation.x = -Math.PI / 2 + 0.05; m.body.position.set(0, 0.16, 0.85);
+      sw *= 0.6; m.armL.rotation.x = Math.PI + sw; m.armR.rotation.x = Math.PI - sw; m.legL.rotation.x = sw * 0.4; m.legR.rotation.x = -sw * 0.4;
+    } else {
+      if (P.stance === 'crouch') { m.body.scale.y = 0.7; m.body.rotation.x = 0.15; }
+      m.legL.rotation.x = sw; m.legR.rotation.x = -sw;
+      m.armL.rotation.x = -sw * 0.8; m.armR.rotation.x = sw * 0.8;
+      if (P.atkAnim > 0) m.armR.rotation.x = -1.6 + (1 - P.atkAnim) * 1.2;
+      if (P.aiming || P.gunOut) { m.armR.rotation.x = -1.45; m.armL.rotation.x = -1.3; }
+      if (P.vy > 0.5 || P.y > 0.1) { m.legL.rotation.x = 0.5; m.legR.rotation.x = -0.3; }
+    }
+  };
+
+  // ---------- Modelo en primera persona ----------
+  G.buildViewModel = function () {
+    const vm = new THREE.Group();
+    const mk = (geo, col, x, y, z) => { const me = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: col, depthTest: false, fog: false })); me.position.set(x, y, z); me.renderOrder = 999; vm.add(me); return me; };
+    const arm = mk(new THREE.BoxGeometry(0.08, 0.08, 0.4), 0x1e1c1a, 0.22, -0.2, -0.3);
+    const glove = mk(new THREE.BoxGeometry(0.09, 0.09, 0.1), 0x141210, 0.22, -0.19, -0.52);
+    const knife = mk(new THREE.BoxGeometry(0.015, 0.03, 0.24), 0x9a988e, 0.22, -0.16, -0.66);
+    const pistol = new THREE.Group(); vm.add(pistol);
+    for (const [w, h, d, x, y, z, c] of [[0.05, 0.06, 0.26, 0, 0, 0, 0x2a2826], [0.04, 0.12, 0.05, 0, -0.07, 0.07, 0x1a1816]]) { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: c, depthTest: false, fog: false })); me.position.set(x, y, z); me.renderOrder = 999; pistol.add(me); }
+    pistol.position.set(0.2, -0.14, -0.55);
+    const shotgun = new THREE.Group(); vm.add(shotgun);
+    for (const [w, h, d, x, y, z, c] of [[0.05, 0.06, 0.7, 0, 0, -0.1, 0x3a3832], [0.07, 0.09, 0.3, 0, -0.03, 0.25, 0x4a3020]]) { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: c, depthTest: false, fog: false })); me.position.set(x, y, z); me.renderOrder = 999; shotgun.add(me); }
+    shotgun.position.set(0.18, -0.17, -0.5);
+    const lArm = mk(new THREE.BoxGeometry(0.08, 0.08, 0.36), 0x1e1c1a, -0.24, -0.22, -0.32);
+    const lighter = mk(new THREE.BoxGeometry(0.04, 0.06, 0.03), 0x7a3a1c, -0.24, -0.15, -0.5);
+    const flame = mk(new THREE.BoxGeometry(0.02, 0.05, 0.02), 0xffb040, -0.24, -0.09, -0.5);
+    return { vm, arm, glove, knife, pistol, shotgun, lArm, lighter, flame, mats: [arm, glove, knife, lArm, lighter] };
+  };
+
+  // ---------- Prisionero ----------
+  function buildPrisoner() {
+    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    part(cyl(0.3, 0.55, 1.25, 7), MA.pink, 0, 0.7, 0, body);
+    part(cyl(0.34, 0.3, 0.25, 7), MA.pink, 0, 1.38, 0, body);
+    const leg = (sx) => { const g = new THREE.Group(); g.position.set(sx * 0.15, 0.25, 0); body.add(g); part(box(0.13, 0.3, 0.14), MA.flesh, 0, -0.1, 0, g); return g; };
+    const legL = leg(-1), legR = leg(1);
+    const arm = (sx) => {
+      const g = new THREE.Group(); g.position.set(sx * 0.36, 1.38, 0); body.add(g);
+      part(box(0.15, 0.5, 0.16), MA.pink, 0, -0.25, 0, g);
+      part(box(0.1, 0.32, 0.1), MA.flesh, 0, -0.62, 0, g);
+      part(box(0.13, 0.13, 0.08), MA.flesh, 0, -0.82, 0, g);
+      return g;
+    };
+    const armL = arm(-1), armR = arm(1);
+    const head = new THREE.Group(); head.position.set(0, 1.5, 0); body.add(head);
+    part(cyl(0.1, 0.27, 0.62, 7), MA.flesh, 0, 0.3, 0, head); // cráneo alargado
+    part(box(0.36, 0.18, 0.3), MA.flesh, 0, 0.05, -0.02, head); // mandíbula
+    part(box(0.2, 0.05, 0.04), MA.mouth, 0, 0.04, -0.17, head);
+    part(box(0.16, 0.025, 0.03), MA.teeth, 0, 0.065, -0.175, head);
+    for (const x of [-0.08, 0.08]) part(box(0.05, 0.025, 0.03), MA.eye, x, 0.2, -0.17, head);
+    part(box(0.05, 0.08, 0.06), MA.flesh, 0, 0.13, -0.19, head);
+    part(cyl(0.08, 0.11, 0.2, 6), MA.pink, 0, 0.68, 0, head); // gorro
+    const bell = part(new THREE.SphereGeometry(0.035, 5, 3), MA.bell, 0, 0.83, 0, head);
+    return { root, body, legL, legR, armL, armR, head, bell };
+  }
+
+  const ST = { patrol: 1.0, investigate: 1.5, chase: 2.85, search: 1.3 };
+  class Prisoner {
+    constructor(id, x, z) {
+      this.id = id; this.x = x; this.z = z; this.home = { x, z }; this.hp = 100; this.dead = false;
+      this.state = 'patrol'; this.face = Math.random() * 6.28; this.path = null; this.pi = 0; this.repath = 0;
+      this.atkCd = 2; this.wind = 0; this.regenT = 30; this.lost = 0; this.searchT = 0; this.stun = 0;
+      this.bellT = Math.random() * 3; this.groanT = 5 + Math.random() * 10; this.walkPh = 0; this.goal = null; this.seen = false; this.fall = 0;
+      this.m = buildPrisoner(); this.m.root.position.set(x, 0, z); G.scene.add(this.m.root);
+    }
+    headPos() { return new THREE.Vector3(this.x, this.dead ? 0.3 : 1.82, this.z); }
+    damage(d, head, from) {
+      if (this.dead) return;
+      this.hp -= d; this.stun = 0.35; this.wind = 0;
+      G.A.play('ehurt', this.x, this.z);
+      G.blood(this.x, head ? 1.8 : 1.0, this.z, head ? 14 : 8);
+      if (from) { const dx = this.x - from.x, dz = this.z - from.z, L = Math.hypot(dx, dz) || 1; this.x += (dx / L) * 0.25; this.z += (dz / L) * 0.25; }
+      if (this.hp <= 0) { this.hp = 0; this.dead = true; this.state = 'dead'; G.A.play('edie', this.x, this.z); G.onKill && G.onKill(this); return; }
+      this.alert(G.P.x, G.P.z, true);
+    }
+    alert(x, z, sure) {
+      if (this.dead) return;
+      if (sure) { if (this.state !== 'chase') { G.A.play('groan', this.x, this.z); G.P.adr = Math.min(100, G.P.adr + 6); } this.state = 'chase'; this.lost = 0; this.last = { x, z }; }
+      else if (this.state !== 'chase') { this.state = 'investigate'; this.goal = { x, z }; this.path = null; this.repath = 0; }
+    }
+    canSee() {
+      const P = G.P; if (P.hidden && !P.hiddenSeen.has(this.id)) return false;
+      const dx = P.x - this.x, dz = P.z - this.z, d = Math.hypot(dx, dz);
+      let range = P.flash ? 19 : P.lighter ? 12 : 7;
+      const room = G.roomAt(P.x, P.z); if (room && room.out) range = Math.max(range, 11);
+      if (P.stance === 'crouch') range *= 0.65; else if (P.stance === 'prone') range *= 0.45;
+      if (this.state === 'chase') range = Math.max(range, 13);
+      if (d > range) return false;
+      const fx = -Math.sin(this.face), fz = -Math.cos(this.face), dot = (dx * fx + dz * fz) / (d || 1);
+      if (d > 2.2 && dot < 0.35 && this.state !== 'chase') return false;
+      return G.los(this.x, this.z, P.x, P.z);
+    }
+    moveTo(tx, tz, spd, dt) {
+      const P = { x: this.x, z: this.z };
+      if (G.walkLine(this.x, this.z, tx, tz)) { this.path = [{ x: tx, z: tz }]; this.pi = 0; }
+      else if (!this.path || this.repath <= 0) { this.path = G.findPath(this.x, this.z, tx, tz); this.pi = 1; this.repath = 0.8; }
+      if (!this.path || !this.path.length) return true;
+      let wp = this.path[Math.min(this.pi, this.path.length - 1)];
+      let dx = wp.x - this.x, dz = wp.z - this.z, d = Math.hypot(dx, dz);
+      if (d < 0.3) { if (this.pi < this.path.length - 1) { this.pi++; wp = this.path[this.pi]; dx = wp.x - this.x; dz = wp.z - this.z; d = Math.hypot(dx, dz); } else return true; }
+      if (d > 0.01) {
+        const s = Math.min(d, spd * dt);
+        P.x += (dx / d) * s; P.z += (dz / d) * s;
+        const tf = Math.atan2(-dx, -dz); let df = tf - this.face; df = Math.atan2(Math.sin(df), Math.cos(df)); this.face += df * Math.min(1, dt * 6);
+      }
+      G.collide(P, 0.32, 0, 1.9);
+      this.x = P.x; this.z = P.z; this.walkPh += dt * spd * 3.2;
+      return false;
+    }
+    update(dt) {
+      const m = this.m;
+      if (this.dead) {
+        this.fall = Math.min(1, this.fall + dt * 2);
+        m.body.rotation.x = this.fall * 1.5; m.body.position.y = -this.fall * 0.05; m.root.position.set(this.x, 0, this.z); m.root.rotation.y = this.face;
+        return;
+      }
+      const P = G.P;
+      this.repath -= dt; this.atkCd -= dt; this.bellT -= dt; this.groanT -= dt;
+      this.regenT -= dt; if (this.regenT <= 0) { this.regenT = 30; this.hp = Math.min(100, this.hp + 5); }
+      const dx = P.x - this.x, dz = P.z - this.z, dist = Math.hypot(dx, dz);
+      const sees = P.dead ? false : this.canSee();
+      if (sees) { if (this.state !== 'chase') { G.A.play('groan', this.x, this.z); P.adr = Math.min(100, P.adr + 8); } this.state = 'chase'; this.lost = 0; this.last = { x: P.x, z: P.z }; }
+      let moving = false, spd = ST[this.state] || 1;
+      if (this.stun > 0) { this.stun -= dt; }
+      else if (this.wind > 0) {
+        this.wind -= dt; this.face = Math.atan2(-dx, -dz);
+        if (this.wind <= 0) {
+          this.atkCd = 5;
+          const reach = P.hidden ? 1.6 : 1.9;
+          if (dist < reach && !P.dead && (sees || P.hidden)) { G.hurtPlayer(10, this); G.A.play('punch', P.x, P.z); }
+          else G.A.play('swing', this.x, this.z);
+        }
+      } else if (this.state === 'chase') {
+        const tgt = sees ? { x: P.x, z: P.z } : this.last;
+        if (dist < 1.45 && (sees || (P.hidden && P.hiddenSeen.has(this.id)))) { if (this.atkCd <= 0) { this.wind = 0.7; G.A.play('groan', this.x, this.z); } }
+        else if (tgt) { moving = !this.moveTo(tgt.x, tgt.z, spd, dt) || moving; if (!moving && !sees) this.lost += dt * 3; moving = true; }
+        if (!sees) { this.lost += dt; if (this.lost > 6) { this.state = 'search'; this.searchT = 9; this.goal = null; P.hiddenSeen.delete(this.id); } }
+      } else if (this.state === 'investigate' || this.state === 'search') {
+        if (this.state === 'search') { this.searchT -= dt; if (this.searchT <= 0) { this.state = 'patrol'; this.goal = null; } }
+        if (!this.goal) { const c = this.last || this; this.goal = randomNear(c.x, c.z, 5); this.path = null; }
+        if (this.goal) { if (this.moveTo(this.goal.x, this.goal.z, spd, dt)) { if (this.state === 'investigate') { this.state = 'search'; this.searchT = 6; this.last = this.goal; } this.goal = null; } moving = true; }
+      } else {
+        if (!this.goal || Math.random() < 0.002) { this.goal = randomNear(this.home.x, this.home.z, 11); this.path = null; this.idle = 1 + Math.random() * 3; }
+        if (this.idle > 0) this.idle -= dt;
+        else if (this.goal && this.moveTo(this.goal.x, this.goal.z, spd, dt)) this.goal = null;
+        moving = this.idle <= 0;
+      }
+      // separación entre prisioneros
+      for (const o of G.enemies) if (o !== this && !o.dead) { const ex = this.x - o.x, ez = this.z - o.z, d = Math.hypot(ex, ez); if (d < 0.7 && d > 0.01) { this.x += (ex / d) * (0.7 - d) * 0.5; this.z += (ez / d) * (0.7 - d) * 0.5; } }
+      if (moving && this.bellT <= 0) { this.bellT = 1.6 + Math.random() * 2.5; G.A.play('bell', this.x, this.z); }
+      if (this.groanT <= 0) { this.groanT = 8 + Math.random() * 12; if (Math.hypot(dx, dz) < 22) G.A.play('groan', this.x, this.z); }
+      // animación
+      const sw = moving ? Math.sin(this.walkPh) * 0.5 : 0;
+      m.legL.rotation.x = sw; m.legR.rotation.x = -sw;
+      m.armL.rotation.x = -0.3 - sw * 0.4; m.armR.rotation.x = -0.3 + sw * 0.4;
+      if (this.wind > 0) { m.armL.rotation.x = m.armR.rotation.x = -2.4 + (0.7 - this.wind) * 1.2; }
+      m.body.rotation.x = this.state === 'chase' ? 0.18 : 0.08;
+      m.body.position.y = Math.abs(Math.sin(this.walkPh)) * 0.05;
+      m.head.rotation.z = Math.sin(G.time * 1.3 + this.id) * 0.15;
+      m.root.position.set(this.x, 0, this.z); m.root.rotation.y = this.face;
+    }
+  }
+  function randomNear(x, z, r) {
+    for (let i = 0; i < 20; i++) { const a = Math.random() * 6.28, d = Math.random() * r, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (G.walkable(px, pz)) return { x: px, z: pz }; }
+    return null;
+  }
+  G.Prisoner = Prisoner;
+
+  // ---------- Partículas de sangre ----------
+  const parts = [];
+  G.blood = function (x, y, z, k) {
+    for (let i = 0; i < k; i++) {
+      const me = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), MA.blood); me.position.set(x, y, z); G.scene.add(me);
+      parts.push({ me, vx: (Math.random() - 0.5) * 3, vy: Math.random() * 3, vz: (Math.random() - 0.5) * 3, life: 1.5 + Math.random() });
+    }
+  };
+  G.updateParticles = function (dt) {
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i]; p.life -= dt; p.vy -= 9.8 * dt;
+      p.me.position.x += p.vx * dt; p.me.position.y = Math.max(0.02, p.me.position.y + p.vy * dt); p.me.position.z += p.vz * dt;
+      if (p.me.position.y <= 0.02) { p.vx *= 0.5; p.vz *= 0.5; p.me.scale.set(2, 0.2, 2); }
+      if (p.life <= 0) { G.scene.remove(p.me); p.me.geometry.dispose(); parts.splice(i, 1); }
+    }
+  };
+})();
