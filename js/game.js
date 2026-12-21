@@ -6,21 +6,22 @@
   const ISO_YAW = Math.PI / 4;
 
   // ---------- Historia ----------
-  G.INTRO = 'Te bajaron con cadenas por encima del muro, dentro de una jaula oxidada. La Penitenciaría Ceniza no responde desde hace once meses. Llevas una linterna, una cámara, un cuchillo, un encendedor y tu diario. La orden es encontrar el acceso al sótano.';
+  G.INTRO = 'Te bajaron con cadenas por encima del muro, dentro de una jaula oxidada. La Penitenciaría Ceniza no responde desde hace once meses. Llevas una cámara, un cuchillo, un encendedor y tu diario. La linterna de servicio quedó en la Dirección. La orden es encontrar el acceso al sótano.';
   G.OBJ = [
     { t: 'Entra a la penitenciaría por el vestíbulo.', room: 'ves' },
-    { t: 'Encuentra la llave de la Dirección.', room: 'enf' },
-    { t: 'Abre la Dirección y busca la llave del sótano.', room: 'dir' },
-    { t: 'Baja por las escaleras al sótano.', room: 'esot' },
+    { t: 'Busca la linterna de servicio en la Dirección.', room: 'dir' },
+    { t: 'Encuentra la llave de la bóveda. La enfermería guardaba las llaves.', room: 'enf' },
+    { t: 'Abre la bóveda de la Armamentística y toma la llave del sótano.', room: 'arm' },
+    { t: 'Baja por las escaleras al sótano (ala oeste).', room: 'bajL' },
   ];
   G.DOCS = {
-    traslado: { t: 'Orden de traslado n.º 0417', b: 'Al operativo asignado:\nLa Penitenciaría Ceniza dejó de reportar hace once meses. Su misión es descender, documentar y recuperar el acceso al sótano.\nNo interactúe con los internos de uniforme rosa. No están enfermos: están esperando.\nEl director Vidal dejó su llave a cargo de la enfermería antes del último conteo.\n— Oficina de Traslados' },
+    traslado: { t: 'Orden de traslado n.º 0417', b: 'Al operativo asignado:\nLa Penitenciaría Ceniza dejó de reportar hace once meses. Su misión es descender, documentar y recuperar el acceso al sótano.\nNo interactúe con los internos de uniforme rosa. No están enfermos: están esperando.\nEl director Vidal guardó la llave del sótano en la bóveda de la Armamentística; la llave de la bóveda quedó en la enfermería. En la Dirección hay una linterna de servicio.\n— Oficina de Traslados' },
     carta: { t: 'Carta sin enviar', b: 'Mijo:\nMe dicen que ya no te dejan recibir visitas, que el vidrio se rompió y nadie lo cambió. Me dicen que ahora todos visten de rosa y que sonríes mucho. Tú nunca sonreías.\nTe mando calcetines y una foto de la casa. Si puedes, contesta con tu letra, no con la de ellos.\n— Mamá' },
     guardia: { t: 'Nota pegada en un casillero', b: 'Turno nocturno: si escuchas una campanita, no corras. Corren más cuando corres.\nLos rosados no ven bien en lo oscuro, pero ven la linterna a medio pasillo. Agáchate y apágala.\nLas heridas les cierran solas si los dejas en paz. Acábalos rápido o no los toques.\nCaben en todos lados menos debajo de las vigas caídas. Los casilleros todavía sirven.\n— R.' },
     raciones: { t: 'Registro de raciones', b: 'Día 3: comen la mitad.\nDía 9: no comen.\nDía 14: se sientan frente a los platos vacíos y escuchan.\nAlguien les cosió gorros con cascabeles. Nadie sabe quién.\nDía 20: la cocina ya no tiene gas.\nDía 21: ya no hay cocineros.' },
-    doctor: { t: 'Bitácora de la enfermería', b: 'El director me dejó su llave y una orden: «Nadie baja».\nLos pacientes regresan del sótano con la cabeza más larga, como si algo los hubiera estirado desde adentro. No tienen fiebre. No duermen.\nDejé la llave de la Dirección sobre la cama del fondo.\nSi alguien lee esto: no confíe en el silencio de la campana.' },
+    doctor: { t: 'Bitácora de la enfermería', b: 'El director me dejó su llave y una orden: «Nadie baja».\nLos pacientes regresan del sótano con la cabeza más larga, como si algo los hubiera estirado desde adentro. No tienen fiebre. No duermen.\nDejé la llave de la bóveda sobre la cama del fondo.\nSi alguien lee esto: no confíe en el silencio de la campana.' },
     cinta: { t: 'Etiqueta de cinta, cámara 7', b: '03:12 movimiento en la esclusa.\n03:40 un interno arrastra a otro hacia el elevador sin energía.\n04:05 todos los internos miran a la cámara al mismo tiempo.\n04:06 la cinta se acaba. Nadie la cambió.' },
-    director: { t: 'Memorándum del director', b: 'A quien venga después:\nCerré el sótano con un candado que no compré yo. Lo que bajó no es lo que subió.\nDejo la llave aquí porque ustedes la van a pedir de todos modos.\nBajen con luz. Bajen con tinta. Escriban todo, porque allá abajo uno olvida lo que es.' },
+    director: { t: 'Memorándum del director', b: 'A quien venga después:\nCerré el sótano con un candado que no compré yo. Lo que bajó no es lo que subió.\nDejo la llave en la bóveda porque ustedes la van a pedir de todos modos.\nBajen con luz. Bajen con tinta. Escriban todo, porque allá abajo uno olvida lo que es.' },
   };
 
   // ---------- Entrada ----------
@@ -63,7 +64,8 @@
     for (let i = 0; i < gp.buttons.length; i++) pad.b[i] = gp.buttons[i].pressed || gp.buttons[i].value > 0.5;
     const dz = (v) => (Math.abs(v) < 0.18 ? 0 : (v - Math.sign(v) * 0.18) / 0.82);
     pad.ax = [dz(gp.axes[0] || 0), dz(gp.axes[1] || 0), dz(gp.axes[2] || 0), dz(gp.axes[3] || 0)];
-    if (pad.b.some((x) => x) || pad.ax.some((v) => v)) { pad.used = G.time; A.init(); }
+    if (pad.b.some((x) => x) || pad.ax.some((v) => v)) { pad.used = G.time; pad.usedMs = performance.now(); A.init(); }
+    G.padActive = pad.on && performance.now() - (pad.usedMs || -1e9) < 30000;
   }
   const pp = (i) => pad.b[i] && !pad.prev[i];
   const KB = {
@@ -79,9 +81,9 @@
   G.armorTotal = () => { const a = G.P.armor; return a.casco + a.peto + a.pantalon + a.botas; };
   function newPlayer() {
     return {
-      x: X(675) + 0.5, y: 0, z: Z(1400), vy: 0, yaw: 0, pitch: 0, face: 0, stance: 'stand', h: 1.8, eye: 1.65,
+      x: X(537), y: 0, z: Z(1838), vy: 0, yaw: 0, pitch: 0, face: 0, stance: 'stand', h: 1.8, eye: 1.65,
       hp: 100, adr: 0, boost: 0, armor: { casco: 1, peto: 1, pantalon: 1, botas: 1 }, wep: 'cuchillo', mag: { pistola: 0, escopeta: 0 },
-      bat: 100, flash: true, lighter: false, camOn: false, nv: false, hidden: null, hiddenSeen: new Set(), dead: false,
+      bat: 100, fbat: 2, flash: false, lighter: false, camOn: false, nv: false, hidden: null, hiddenSeen: new Set(), dead: false,
       atkT: 0, atkAnim: 0, walkPh: 0, moveAmt: 0, stepD: 0, aiming: false, gunOut: false, ground: true,
     };
   }
@@ -115,20 +117,32 @@
     G.inter.push(it);
     return it;
   }
-  const ANY = ['arm', 'cas', 'bh', 'bm', 'esc', 'com', 'coc', 'enf', 'pas', 'vis', 'ctl', 'ves', 'cctv', 'dir'];
-  const ALL = ANY.concat(['can', 'pes', 'pis', 'pfr', 'est']);
+  const ANY = ['esc', 'aud', 'tal', 'lav', 'ofi', 'bh', 'dir', 'alm', 'gua', 'bm', 'cctv', 'com', 'coc', 'enf', 'bib', 'cas', 'arm', 'sal', 'ctl', 'vis', 'ves', 'pas1', 'pas2', 'pas3'];
+  const ALL = ANY.concat(['pat', 'can', 'pes', 'pis', 'pfr', 'est']);
   const rep = (e, n) => Array.from({ length: n }, () => e);
+  // Cantidades de la v0.2: materiales del taller −25 %, curaciones −50 %, munición −35 %; lanzables igual que antes.
+  const TELA = ['enf', 'vis', 'cas', 'bh', 'bm', 'lav', 'gua'];
   const LOOT = [
-    ...rep(['pieza', 1, ['arm']], 2), ['pieza', 1, ['cctv']], ['pieza', 1, ['ctl']], ['pieza', 1, ['pes', 'can']],
-    ['placa', 1, ['arm']], ['placa', 1, ['coc']], ['placa', 1, ['esc']], ['placa', 1, ['pes']], ['placa', 1, ['est']],
-    ...rep(['chatarra', 2, ALL], 7), ...rep(['tela', 2, ['enf', 'vis', 'cas', 'bh', 'bm', 'com', 'pfr']], 6),
-    ...rep(['cinta', 1, ANY], 5), ...rep(['polvora', 2, ALL], 5), ['bala9', 6, ['arm']], ['bala9', 4, ANY], ['cartucho', 2, ANY],
-    ...rep(['bateria', 1, ANY], 3), ...rep(['tinta', 1, ANY], 3), ...rep(['ladrillo', 2, ALL], 5), ...rep(['botella', 1, ALL], 4),
-    ...rep(['botiquin', 1, ALL], 2), ...rep(['vendas', 1, ALL], 4), ...rep(['inyeccion', 1, ALL], 5),
+    ['pieza', 1, ['arm']], ['pieza', 1, ['tal']], ['pieza', 1, ['cctv']], ['pieza', 1, ['ctl']],
+    ['placa', 1, ['arm']], ['placa', 1, ['coc']], ['placa', 1, ['tal']], ['placa', 1, ['pes']],
+    ...rep(['chatarra', 2, ALL], 5), ...rep(['tela', 2, TELA], 4), ['tela', 1, TELA],
+    ...rep(['cinta', 1, ANY], 4), ...rep(['polvora', 2, ALL], 4),
+    ['bala9', 4, ['arm', 'gua']], ['bala9', 3, ANY], ['cartucho', 1, ANY],
+    ...rep(['bateria', 1, ANY], 3), ...rep(['pila', 1, ANY], 5), ...rep(['tinta', 1, ANY], 3),
+    ...rep(['ladrillo', 2, ALL], 5), ...rep(['botella', 1, ALL], 4),
+    ['botiquin', 1, ALL], ...rep(['vendas', 1, ALL], 2), ...rep(['inyeccion', 1, ALL], 2),
   ];
+  // Celdas alcanzables a pie desde la entrada (con las puertas cerradas con llave abiertas), para no dejar objetos en huecos inaccesibles
+  let reach = null;
+  function buildReach() {
+    const { NW, NH, blk } = G.nav, seen = new Uint8Array(NW * NH), s = G.cell(X(537), Z(1838)), q = [s]; seen[s] = 1;
+    while (q.length) { const k = q.pop(), i = k % NW, j = (k / NW) | 0; for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= NW || b >= NH) continue; const n = b * NW + a; if (!seen[n] && !blk[n]) { seen[n] = 1; q.push(n); } } }
+    return seen;
+  }
   function freeSpot(r, R, placed) {
-    for (let t = 0; t < 60; t++) {
+    for (let t = 0; t < 80; t++) {
       const x = r.x1 + 0.9 + R() * (r.x2 - r.x1 - 1.8), z = r.z1 + 0.9 + R() * (r.z2 - r.z1 - 1.8);
+      if (!reach[G.cell(x, z)]) continue;
       if (!G.walkable(x, z) || !G.walkable(x + 0.4, z) || !G.walkable(x - 0.4, z) || !G.walkable(x, z + 0.4) || !G.walkable(x, z - 0.4)) continue;
       if (placed.some((p) => Math.hypot(p.x - x, p.z - z) < 1.2)) continue;
       return { x, z };
@@ -137,8 +151,10 @@
   }
   function spawnLoot(seed) {
     const R = G.rng(seed), placed = [];
+    { const doorCols = G.inter.filter((d) => d.type === 'door').map((d) => d.col), was = doorCols.map((c) => c.off);
+      doorCols.forEach((c) => (c.off = true)); G.buildNav(); reach = buildReach(); doorCols.forEach((c, i) => (c.off = was[i])); G.buildNav(); }
     let n = 0;
-    const fixed = [['llave_dir', 1, X(1459), Z(612), 0.6], ['llave_sot', 1, X(1436) + 0.8, Z(1005), 0.8], ['tinta', 1, X(673) + 1, Z(905) + 0.2, 1.05], ['vendas', 1, X(700), Z(1380), 0]];
+    const fixed = [['linterna', 1, X(140), Z(1420), 0.8], ['llave_bov', 1, X(356), Z(878), 0.6], ['llave_sot', 1, X(794), Z(1247), 0.8], ['tinta', 1, X(585) + 1, Z(1495) + 0.2, 1.05], ['vendas', 1, X(515), Z(1790), 0], ['pila', 1, X(110), Z(857), 0.8]];
     for (const [id, q, x, z, y] of fixed) { const key = 'F' + n++; if (!G.F.taken.has(key)) spawnItem(id, q, x, z, y, key); placed.push({ x, z }); }
     for (const [id, q, rooms] of LOOT) {
       const key = 'L' + n++;
@@ -151,7 +167,7 @@
   }
 
   // ---------- Inicio / carga ----------
-  const ENEMY_SPAWN = [[X(400), Z(829)], [X(960), Z(735)], [X(1400), Z(720)], [X(900), Z(420)], [X(1200), Z(829)], [X(250), Z(700)]];
+  const ENEMY_SPAWN = [[580, 607], [420, 720], [330, 880], [830, 940], [583, 1060], [330, 1180], [800, 1100], [600, 540], [940, 1000], [300, 300]].map(([a, b]) => [X(a), Z(b)]);
   function clearWorld() {
     for (const it of G.inter) if (it.type === 'item') { G.scene.remove(it.mesh); it.mesh.material.dispose(); }
     G.inter = G.inter.filter((it) => it.type !== 'item');
@@ -190,14 +206,14 @@
   function snapshot() {
     const P = G.P;
     return {
-      v: 1, t: G.time, when: Date.now(), room: (G.roomAt(P.x, P.z) || { name: 'Exterior' }).name, ink: Inv.count('tinta'),
-      p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, face: P.face, stance: P.stance, hp: P.hp, adr: P.adr, armor: Object.assign({}, P.armor), wep: P.wep, mag: Object.assign({}, P.mag), bat: P.bat, flash: P.flash, lighter: P.lighter },
+      v: 2, t: G.time, when: Date.now(), room: (G.roomAt(P.x, P.z) || { name: 'Exterior' }).name, ink: Inv.count('tinta'),
+      p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, face: P.face, stance: P.stance, hp: P.hp, adr: P.adr, armor: Object.assign({}, P.armor), wep: P.wep, mag: Object.assign({}, P.mag), bat: P.bat, fbat: P.fbat, flash: P.flash, lighter: P.lighter },
       inv: Inv.dump(), en: G.enemies.map((e) => ({ x: e.x, z: e.z, hp: e.hp, dead: e.dead, face: e.face })),
       f: { obj: G.F.obj, docs: [...G.F.docs], visited: [...G.F.visited], unlocked: [...G.F.unlocked], taken: [...G.F.taken], drops: G.F.drops, kills: G.F.kills, seed: G.F.seed },
     };
   }
   const mem = {};
-  G.readSlot = (i) => { try { const s = localStorage.getItem('ceniza.slot' + i); if (s) return JSON.parse(s); } catch (e) {} return mem[i] || null; };
+  G.readSlot = (i) => { let s = mem[i] || null; try { const t = localStorage.getItem('ceniza.slot' + i); if (t) s = JSON.parse(t); } catch (e) {} return s && s.v === 2 ? s : null; };
   G.anyChasing = () => G.enemies.some((e) => !e.dead && e.state === 'chase');
   G.saveGame = function (slot) {
     if (G.state !== 'play') return 'No hay partida en curso.';
@@ -233,7 +249,8 @@
       case 'lighter': toggleLighter(); break;
       case 'cam': toggleCam(); break;
       case 'diary': UI.openDiary(0); break;
-      case 'battery': if (P.bat >= 99) UI.log('La batería ya está llena.'); else { Inv.take('bateria', 1); P.bat = 100; UI.log('Cámara recargada al 100%.'); A.play('beep'); } break;
+      case 'battery': if (P.bat >= 99) UI.log('La batería de la cámara ya está llena.'); else { Inv.take('bateria', 1); P.bat = 100; UI.log('Cámara recargada al 100%.'); A.play('beep'); } break;
+      case 'pila': rechargeFlash(); break;
       default: UI.log('Esto no se usa directamente. Sirve en el taller del diario.');
     }
   };
@@ -273,7 +290,21 @@
     if (r.armor) P.armor[r.armor[0]] = r.armor[1];
     A.play('craft'); UI.log('Fabricado: ' + r.n);
   };
-  function toggleFlash() { const P = G.P; if (!Inv.has('linterna')) { UI.log('No tienes linterna.'); return; } P.flash = !P.flash; A.play('flash'); }
+  // Linterna: 4 barras, 5 minutos por barra. Se recarga solo con 2 pilas (cada pila = 2 barras).
+  const BAR_SECS = 300;
+  function rechargeFlash() {
+    const P = G.P, n = Inv.count('pila');
+    if (!Inv.has('linterna')) { UI.log('Aún no tienes linterna.'); return false; }
+    if (P.fbat >= 3.99) { UI.log('La linterna ya está llena (4/4).'); return false; }
+    if (n < 2) { UI.log('Necesitas 2 pilas para recargar la linterna (tienes ' + n + ').'); return false; }
+    Inv.take('pila', 2); P.fbat = 4; A.play('reload'); UI.log('Linterna recargada: 4/4 barras.'); return true;
+  }
+  G.rechargeFlash = rechargeFlash;
+  function toggleFlash() {
+    const P = G.P; if (!Inv.has('linterna')) { UI.log('Aún no tienes linterna. Hay una en la Dirección.'); return; }
+    if (!P.flash && P.fbat <= 0 && !rechargeFlash()) { A.play('click'); return; }
+    P.flash = !P.flash; A.play('flash');
+  }
   function toggleLighter() { const P = G.P; if (!Inv.has('encendedor')) { UI.log('No tienes encendedor.'); return; } P.lighter = !P.lighter; if (P.lighter) A.play('lighter'); }
   function toggleCam() { const P = G.P; if (!Inv.has('camara')) { UI.log('No tienes cámara.'); return; } P.camOn = !P.camOn; if (!P.camOn) P.nv = false; A.play('beep'); }
   function toggleNv() {
@@ -431,11 +462,12 @@
       if (it.key) G.F.taken.add(it.key);
       if (it.drop) G.F.drops = G.F.drops.filter((d) => d !== it.drop);
       G.inter = G.inter.filter((o) => o !== it);
-      if (it.id === 'llave_dir') advance(2);
-      if (it.id === 'llave_sot') advance(3);
+      if (it.id === 'linterna') { advance(2); P.flash = true; UI.log('Linterna: ' + Math.ceil(P.fbat) + '/4 barras. [F] o LB para apagarla.'); }
+      if (it.id === 'llave_bov') advance(3);
+      if (it.id === 'llave_sot') advance(4);
       if (I[it.id].wep && P.wep === 'puno') P.wep = I[it.id].wep;
     } else if (it.type === 'locker') enterLocker(it);
-    else if (it.type === 'doc') { G.F.docs.add(it.id); UI.readDoc(it.id); if (it.id === 'traslado' || it.id === 'doctor') advance(Math.max(G.F.obj, 1)); }
+    else if (it.type === 'doc') { G.F.docs.add(it.id); UI.readDoc(it.id); }
     else if (it.type === 'door') {
       if (Inv.has(it.need)) {
         Inv.take(it.need, 1); it.mesh.visible = false; it.col.off = true; G.F.unlocked.add(it.id); G.buildNav(); A.play('unlock');
@@ -553,7 +585,7 @@
       else { A.play('stepSoft'); noise(P.x, P.z, P.stance === 'crouch' ? 1.6 : 1); }
     }
     // Límites del mapa
-    P.x = G.clamp(P.x, -46.5, 45.6); P.z = G.clamp(P.z, -41.3, 38.8);
+    const Bd = G.BOUNDS; P.x = G.clamp(P.x, Bd.x1, Bd.x2); P.z = G.clamp(P.z, Bd.z1, Bd.z2);
   }
 
   // ---------- Cámara ----------
@@ -592,8 +624,14 @@
   // ---------- Luces del jugador ----------
   function updateLights(dt) {
     const P = G.P;
-    const hasFl = P.flash && Inv.has('linterna') && !P.hidden;
-    flash.visible = hasFl; flash.intensity = hasFl ? 2.4 + Math.sin(G.time * 31) * 0.04 : 0;
+    if (P.flash && !Inv.has('linterna')) P.flash = false;
+    if (P.flash && !P.hidden) {
+      P.fbat = Math.max(0, P.fbat - dt / BAR_SECS);
+      if (P.fbat <= 0) { P.flash = false; A.play('click'); UI.log(Inv.count('pila') >= 2 ? 'La linterna se apagó. Pulsa [F] para recargarla con 2 pilas.' : 'La linterna se quedó sin batería. Necesitas 2 pilas.'); }
+    }
+    const hasFl = P.flash && !P.hidden;
+    const dim = P.fbat < 0.25 ? 0.55 + Math.sin(G.time * 17) * 0.25 : 1;
+    flash.visible = hasFl; flash.intensity = hasFl ? (2.4 + Math.sin(G.time * 31) * 0.04) * dim : 0;
     let o, d;
     if (G.view === 'iso') { o = new THREE.Vector3(P.x - Math.sin(P.face) * 0.3, P.y + Math.max(0.4, P.h * 0.78), P.z - Math.cos(P.face) * 0.3); d = new THREE.Vector3(-Math.sin(P.face), -0.22, -Math.cos(P.face)); }
     else { o = G.cam.position.clone(); d = new THREE.Vector3(); G.cam.getWorldDirection(d); if (G.view === 'tp') o.set(P.x - Math.sin(P.yaw) * 0.3 + Math.cos(P.yaw) * 0.2, P.y + P.eye - 0.2, P.z - Math.cos(P.yaw) * 0.3 - Math.sin(P.yaw) * 0.2); else o.add(new THREE.Vector3(Math.cos(P.yaw) * 0.15, -0.12, -Math.sin(P.yaw) * 0.15)); }
@@ -642,6 +680,22 @@
     }
   }
 
+  // ---------- Goteras ----------
+  const dropMat = new THREE.MeshBasicMaterial({ color: 0x8fa0b0, fog: true });
+  function updateDrips(dt) {
+    if (G.state !== 'play' && G.state !== 'title') return;
+    const P = G.state === 'title' ? { x: G.cam.position.x, z: G.cam.position.z } : G.P;
+    for (const d of G.drips) {
+      const near = Math.abs(d.x - P.x) < 16 && Math.abs(d.z - P.z) < 16;
+      if (!near) { if (d.m) d.m.visible = false; continue; }
+      if (!d.m) { d.m = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.09, 0.025), dropMat); d.m.position.set(d.x, 3.1, d.z); G.scene.add(d.m); d.v = 0; }
+      d.m.visible = true; d.t -= dt;
+      if (d.t > 0) { d.m.position.y = 3.1; continue; }
+      d.v += 9.8 * dt; d.m.position.y -= d.v * dt;
+      if (d.m.position.y <= 0.05) { d.m.position.y = 3.1; d.v = 0; d.t = 0.8 + Math.random() * 2.2; if (Math.hypot(d.x - P.x, d.z - P.z) < 11) A.play('drip', d.x, d.z); }
+    }
+  }
+
   // ---------- Bucle ----------
   let last = performance.now(), muzzleL;
   G.dmgFlash = 0; G.muzzle = 0;
@@ -660,6 +714,7 @@
     }
     if (G.state === 'title') { G.time += dt; titleCam(dt); }
     G.updateParticles(dt);
+    updateDrips(dt);
     G.dmgFlash = Math.max(0, G.dmgFlash - dt * 1.6);
     G.post.uniforms.dmg.value = Math.max(G.dmgFlash, G.P.hp < 30 && G.state === 'play' ? 0.35 + Math.sin(G.time * 4) * 0.1 : 0);
     G.post.uniforms.boost.value = G.P.boost > 0 ? 0.6 + Math.sin(G.time * 8) * 0.2 : 0;
@@ -668,6 +723,7 @@
     for (const it of G.inter) if (it.type === 'item' && it.mesh) { it.mesh.position.y = it.y + Math.sin(G.time * 2 + it.ph) * 0.03; it.mesh.material.color.setScalar(0.55 + Math.max(0, Math.sin(G.time * 3 + it.ph)) * 0.35); }
     if (muzzleL) { G.muzzle -= dt; muzzleL.intensity = G.muzzle > 0 ? 3 : 0; muzzleL.position.copy(G.cam.position); }
     if (G.state === 'play') UI.hud(dt);
+    UI.padHint(G.padActive && G.ui === 'diary');
     if (G.ui === 'diary' && UI.tab === 0 && Math.floor(G.time * 4) !== Math.floor((G.time - dt) * 4)) UI.drawMap();
     G.render();
     for (const k in KP) KP[k] = false;
@@ -752,7 +808,7 @@
   // ---------- Título ----------
   function titleCam(dt) {
     const t = G.time * 0.05, c = G.cam;
-    c.fov = 60; c.position.set(X(675) + Math.sin(t) * 6, 2.2, Z(1250) + Math.cos(t) * 3); c.lookAt(X(675), 2.2, Z(1100)); c.updateProjectionMatrix();
+    c.fov = 60; c.position.set(X(583) + Math.sin(t) * 8, 2.0, Z(1820) + Math.cos(t) * 3); c.lookAt(X(583), 3.0, Z(1560)); c.updateProjectionMatrix();
     flash.visible = false; G.scene.fog.near = 3; G.scene.fog.far = 40;
   }
   function showTitle() {

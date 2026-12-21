@@ -6,7 +6,7 @@
   const MA = {
     cloth: am(T.cloth), olive: am(T.olive), black: am(null, { color: 0x2e2b27 }), lens: am(null, { color: 0x3a2a10, emissive: 0x6a4a18 }),
     steel: am(T.metal), flesh: am(T.flesh), pink: am(T.pink), mouth: am(null, { color: 0x2a0a06 }), teeth: am(null, { color: 0x9a8a50 }),
-    eye: am(null, { color: 0x080404, emissive: 0x200404 }), bell: am(null, { color: 0x8a7030, emissive: 0x201808 }), blood: new THREE.MeshBasicMaterial({ color: 0x5a0a06 }),
+    eye: am(null, { color: 0x080404, emissive: 0x200404 }), wood: am(T.wood), bell: am(null, { color: 0x8a7030, emissive: 0x201808 }), blood: new THREE.MeshBasicMaterial({ color: 0x5a0a06 }),
   };
   const box = (w, h, d) => G.boxGeo(w, h, d, 0.5);
   function part(geo, m, x, y, z, p) { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; p.add(me); return me; }
@@ -48,23 +48,46 @@
     for (const x of [-0.08, 0.08]) { const h = part(cyl(0.02, 0.02, 0.32, 4), MA.black, x, -0.12, -0.12, head); h.rotation.x = 0.5; }
     // linterna en el hombro
     part(box(0.06, 0.06, 0.14), MA.steel, -0.2, 1.42, -0.16, body);
-    return { root, body, legL, legR, armL, armR, head };
+    // Armas en la mano derecha. En el marco del brazo, -y apunta hacia la mano (adelante al apuntar) y +z queda hacia abajo.
+    const hand = new THREE.Group(); hand.position.set(0, -0.66, 0); armR.add(hand);
+    const pistol = new THREE.Group(); hand.add(pistol);
+    part(box(0.05, 0.27, 0.07), MA.black, 0, -0.1, -0.01, pistol);
+    part(box(0.045, 0.05, 0.15), MA.black, 0, 0.02, 0.08, pistol);
+    part(box(0.03, 0.03, 0.03), MA.steel, 0, -0.24, -0.04, pistol);
+    const shotgun = new THREE.Group(); hand.add(shotgun);
+    part(box(0.05, 0.8, 0.05), MA.steel, 0, -0.32, -0.02, shotgun);
+    part(box(0.06, 0.34, 0.06), MA.wood, 0, -0.26, 0.05, shotgun);
+    part(box(0.07, 0.36, 0.1), MA.wood, 0, 0.2, 0.04, shotgun);
+    part(box(0.04, 0.06, 0.12), MA.black, 0, 0.02, 0.08, shotgun);
+    const knife = new THREE.Group(); hand.add(knife);
+    part(box(0.03, 0.1, 0.04), MA.black, 0, 0, 0, knife);
+    part(box(0.015, 0.24, 0.04), MA.steel, 0, -0.17, 0, knife);
+    return { root, body, legL, legR, armL, armR, head, pistol, shotgun, knife };
   };
   G.animPlayer = function (m, P, dt) {
     const mv = P.moveAmt, ph = P.walkPh;
     let sw = Math.sin(ph) * 0.7 * mv;
-    m.body.rotation.x = 0; m.body.position.set(0, 0, 0); m.body.scale.set(1, 1, 1);
+    m.body.rotation.x = 0; m.body.position.set(0, 0, 0); m.body.scale.set(1, 1, 1); m.armL.rotation.set(0, 0, 0); m.armR.rotation.set(0, 0, 0);
     if (P.stance === 'prone') {
       m.body.rotation.x = -Math.PI / 2 + 0.05; m.body.position.set(0, 0.16, 0.85);
       sw *= 0.6; m.armL.rotation.x = Math.PI + sw; m.armR.rotation.x = Math.PI - sw; m.legL.rotation.x = sw * 0.4; m.legR.rotation.x = -sw * 0.4;
     } else {
       if (P.stance === 'crouch') { m.body.scale.y = 0.7; m.body.rotation.x = 0.15; }
       m.legL.rotation.x = sw; m.legR.rotation.x = -sw;
-      m.armL.rotation.x = -sw * 0.8; m.armR.rotation.x = sw * 0.8;
-      if (P.atkAnim > 0) m.armR.rotation.x = -1.6 + (1 - P.atkAnim) * 1.2;
-      if (P.aiming || P.gunOut) { m.armR.rotation.x = -1.45; m.armL.rotation.x = -1.3; }
+      m.armL.rotation.set(-sw * 0.8, 0, 0); m.armR.rotation.set(sw * 0.8, 0, 0);
+      // Rotación positiva en x lleva el brazo hacia ADELANTE (el modelo mira hacia -z)
+      const w = P.wep, pitch = G.view === 'tp' ? G.clamp(P.pitch, -0.8, 0.8) : 0, kick = G.muzzle > 0 ? 0.18 : 0;
+      if (w === 'pistola') {
+        if (P.aiming) { m.armR.rotation.set(Math.PI / 2 + pitch + kick, 0, -0.12); m.armL.rotation.set(Math.PI / 2 + pitch + kick - 0.08, 0, 0.42); }
+        else { m.armR.rotation.set(0.55 + sw * 0.2, 0, -0.08); }
+      } else if (w === 'escopeta') {
+        if (P.aiming) { m.armR.rotation.set(Math.PI / 2 - 0.25 + pitch + kick, 0, -0.05); m.armL.rotation.set(Math.PI / 2 + 0.05 + pitch + kick, 0, 0.5); }
+        else { m.armR.rotation.set(0.55, 0, -0.1); m.armL.rotation.set(0.95, 0, 0.55); }
+      } else if (w === 'cuchillo') m.armR.rotation.x = 0.35 + sw * 0.5;
+      if (P.atkAnim > 0 && w !== 'pistola' && w !== 'escopeta') m.armR.rotation.x = 1.7 - (1 - P.atkAnim) * 1.3;
       if (P.vy > 0.5 || P.y > 0.1) { m.legL.rotation.x = 0.5; m.legR.rotation.x = -0.3; }
     }
+    m.pistol.visible = P.wep === 'pistola'; m.shotgun.visible = P.wep === 'escopeta'; m.knife.visible = P.wep === 'cuchillo';
   };
 
   // ---------- Modelo en primera persona ----------
@@ -211,8 +234,8 @@
       // animación
       const sw = moving ? Math.sin(this.walkPh) * 0.5 : 0;
       m.legL.rotation.x = sw; m.legR.rotation.x = -sw;
-      m.armL.rotation.x = -0.3 - sw * 0.4; m.armR.rotation.x = -0.3 + sw * 0.4;
-      if (this.wind > 0) { m.armL.rotation.x = m.armR.rotation.x = -2.4 + (0.7 - this.wind) * 1.2; }
+      m.armL.rotation.x = 0.3 - sw * 0.4; m.armR.rotation.x = 0.3 + sw * 0.4;
+      if (this.wind > 0) { m.armL.rotation.x = m.armR.rotation.x = 2.6 - (0.7 - this.wind) * 1.6; }
       m.body.rotation.x = this.state === 'chase' ? 0.18 : 0.08;
       m.body.position.y = Math.abs(Math.sin(this.walkPh)) * 0.05;
       m.head.rotation.z = Math.sin(G.time * 1.3 + this.id) * 0.15;

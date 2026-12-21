@@ -2,7 +2,7 @@
 // Objetos, iconos en pixel art, inventario 8x8 con tamaños por objeto y recetas del taller.
 (function () {
   const I = (G.ITEMS = {
-    linterna: { n: 'Linterna', w: 1, h: 2, d: 'Linterna táctica. [F] o LB: encender y apagar.', key: 1, use: 'flash' },
+    linterna: { n: 'Linterna', w: 1, h: 2, d: 'Linterna táctica de 4 barras; cada barra dura 5 minutos encendida. [F] o LB: encender y apagar. Se recarga con 2 pilas.', key: 1, use: 'flash' },
     camara: { n: 'Cámara de video', w: 2, h: 2, d: 'Videocámara con visión nocturna. [Q] o cruceta ↑: equipar. [N] o cruceta ↓: visión nocturna (gasta batería).', key: 1, use: 'cam' },
     diario: { n: 'Diario', w: 2, h: 2, d: 'Mapa, historia, artículos, guardado, ajustes y taller.', key: 1, use: 'diary' },
     pluma: { n: 'Pluma', w: 1, h: 2, d: 'Sin pluma no se puede escribir en el diario ni guardar.', key: 1 },
@@ -16,7 +16,8 @@
     escopeta: { n: 'Escopeta', w: 5, h: 2, d: 'Cuerpo 50 · cabeza 100. Carga 4 cartuchos.', wep: 'escopeta' },
     bala9: { n: 'Balas de pistola', w: 1, h: 1, st: 40, d: 'Munición para la pistola.' },
     cartucho: { n: 'Cartuchos', w: 2, h: 1, st: 16, d: 'Munición para la escopeta.' },
-    bateria: { n: 'Batería', w: 1, h: 1, st: 6, d: 'Recarga la cámara al 100%.', use: 'battery' },
+    bateria: { n: 'Batería de cámara', w: 1, h: 1, st: 6, d: 'Recarga la cámara de video al 100%.', use: 'battery' },
+    pila: { n: 'Pila', w: 1, h: 1, st: 8, d: 'Pila para la linterna. Cada pila carga 2 de 4 barras; la linterna lleva 2, así que se recarga solo con 2 pilas a la vez.', use: 'pila' },
     ladrillo: { n: 'Ladrillo', w: 1, h: 1, st: 4, d: '[T] o cruceta ←: lanzar. El ruido distrae a los prisioneros.', thr: 1 },
     botella: { n: 'Botella', w: 1, h: 2, st: 1, d: '[T] o cruceta ←: lanzar. Se rompe con estruendo.', thr: 1 },
     chatarra: { n: 'Chatarra', w: 1, h: 1, st: 10, d: 'Material del taller.' },
@@ -25,7 +26,7 @@
     polvora: { n: 'Pólvora', w: 1, h: 1, st: 10, d: 'Material del taller para munición.' },
     placa: { n: 'Placa de acero', w: 2, h: 2, st: 2, d: 'Material del taller para armaduras y armas.' },
     pieza: { n: 'Piezas de arma', w: 2, h: 1, st: 5, d: 'Resortes, correderas y percutores.' },
-    llave_dir: { n: 'Llave de la Dirección', w: 1, h: 1, d: 'Una llave con etiqueta: «DIR.»', key: 1 },
+    llave_bov: { n: 'Llave de la bóveda', w: 1, h: 1, d: 'Llave de seguridad con etiqueta: «BÓVEDA — ARMAMENTÍSTICA».', key: 1 },
     llave_sot: { n: 'Llave del sótano', w: 1, h: 1, d: 'Pesada, nueva. No es de aquí.', key: 1 },
   });
 
@@ -59,7 +60,8 @@
       case 'polvora': r(3, 5, 10, 9, C.brown); r(5, 3, 6, 3, C.bone); r(6, 8, 4, 3, C.ink); break;
       case 'placa': r(3, 3, 26, 26, C.steel); r(5, 5, 22, 22, '#5d5c55'); for (const [a, b] of [[6, 6], [24, 6], [6, 24], [24, 24]]) r(a, b, 2, 2, C.ink); break;
       case 'pieza': r(2, 5, 12, 6, C.steel); r(16, 4, 12, 3, C.dark); r(16, 9, 10, 3, C.rust); r(4, 7, 8, 2, C.dark); break;
-      case 'llave_dir': case 'llave_sot': r(2, 4, 6, 6, id === 'llave_sot' ? C.steel : C.amber); r(4, 6, 2, 2, C.ink); r(8, 6, 7, 2, id === 'llave_sot' ? C.steel : C.amber); r(12, 8, 2, 3, id === 'llave_sot' ? C.steel : C.amber); break;
+      case 'pila': r(5, 3, 6, 11, C.dark); r(5, 3, 6, 4, C.amber); r(7, 1, 2, 2, C.steel); r(6, 9, 4, 1, C.bone); break;
+      case 'llave_bov': case 'llave_sot': r(2, 4, 6, 6, id === 'llave_sot' ? C.steel : C.amber); r(4, 6, 2, 2, C.ink); r(8, 6, 7, 2, id === 'llave_sot' ? C.steel : C.amber); r(12, 8, 2, 3, id === 'llave_sot' ? C.steel : C.amber); break;
       default: r(2, 2, W - 4, H - 4, C.bone);
     }
     return c;
@@ -115,7 +117,7 @@
     remove(it) { this.items = this.items.filter((o) => o !== it); },
     reset() {
       this.items = []; uid = 1;
-      for (const [id, q] of [['diario', 1], ['camara', 1], ['linterna', 1], ['pluma', 1], ['cuchillo', 1], ['encendedor', 1], ['tinta', 3]]) this.add(id, q);
+      for (const [id, q] of [['diario', 1], ['camara', 1], ['pluma', 1], ['cuchillo', 1], ['encendedor', 1], ['tinta', 3]]) this.add(id, q);
     },
     dump() { return this.items.map((o) => [o.id, o.x, o.y, o.rot ? 1 : 0, o.q]); },
     restore(a) { this.items = a.map(([id, x, y, rot, q]) => ({ uid: uid++, id, x, y, rot: !!rot, q })); },
@@ -128,11 +130,26 @@
     { n: 'Escopeta', req: { pieza: 3, placa: 1, cinta: 2 }, give: ['escopeta', 1], kind: 'Arma' },
     { n: 'Balas de pistola ×8', req: { chatarra: 1, polvora: 2 }, give: ['bala9', 8], kind: 'Munición' },
     { n: 'Cartuchos ×4', req: { chatarra: 2, polvora: 3 }, give: ['cartucho', 4], kind: 'Munición' },
-    { n: 'Casco balístico', req: { placa: 1, cinta: 1 }, armor: ['casco', 2], kind: 'Armadura' },
-    { n: 'Peto reforzado', req: { placa: 1, tela: 2 }, armor: ['peto', 2], kind: 'Armadura' },
-    { n: 'Chaleco antibalas', req: { placa: 2, tela: 2, cinta: 1 }, armor: ['peto', 4], needs: ['peto', 2], kind: 'Armadura' },
-    { n: 'Pantalón con rodilleras', req: { tela: 3, chatarra: 1 }, armor: ['pantalon', 2], kind: 'Armadura' },
-    { n: 'Botas de casquillo', req: { chatarra: 3, tela: 1 }, armor: ['botas', 2], kind: 'Armadura' },
+    { n: 'Casco balístico', req: { placa: 1, cinta: 1 }, armor: ['casco', 2], kind: 'Armadura', art: 'casco' },
+    { n: 'Peto reforzado', req: { placa: 1, tela: 2 }, armor: ['peto', 2], kind: 'Armadura', art: 'peto' },
+    { n: 'Chaleco antibalas', req: { placa: 2, tela: 2, cinta: 1 }, armor: ['peto', 4], needs: ['peto', 2], kind: 'Armadura', art: 'chaleco' },
+    { n: 'Pantalón con rodilleras', req: { tela: 3, chatarra: 1 }, armor: ['pantalon', 2], kind: 'Armadura', art: 'pantalon' },
+    { n: 'Botas de casquillo', req: { chatarra: 3, tela: 1 }, armor: ['botas', 2], kind: 'Armadura', art: 'botas' },
     { n: 'Vendas improvisadas', req: { tela: 3 }, give: ['vendas', 1], kind: 'Curación' },
   ];
+
+  // ---------- Ilustraciones del taller (pixel art grande) ----------
+  function armorArt(id) {
+    const c = document.createElement('canvas'); c.width = c.height = 32;
+    const x = c.getContext('2d'), r = (a, b, w, h, col) => { x.fillStyle = col; x.fillRect(a, b, w, h); };
+    switch (id) {
+      case 'casco': r(7, 8, 18, 4, C.green); r(5, 12, 22, 6, C.green); r(4, 17, 24, 3, '#4a5430'); r(9, 9, 6, 2, '#7a8650'); r(11, 20, 10, 5, C.ink); r(12, 21, 3, 3, C.amber); r(17, 21, 3, 3, C.amber); r(14, 25, 4, 4, C.steel); break;
+      case 'peto': r(8, 5, 4, 5, C.brown); r(20, 5, 4, 5, C.brown); r(6, 9, 20, 19, '#5a4a32'); r(9, 12, 14, 12, C.steel); r(11, 14, 10, 8, '#5d5c55'); r(6, 26, 20, 2, C.ink); break;
+      case 'chaleco': r(8, 4, 4, 6, C.dark); r(20, 4, 4, 6, C.dark); r(5, 9, 22, 20, '#3e3a2a'); r(7, 11, 8, 8, C.steel); r(17, 11, 8, 8, C.steel); for (const xx of [7, 13, 19]) r(xx, 21, 5, 6, C.green); r(5, 28, 22, 1, C.ink); break;
+      case 'pantalon': r(9, 4, 14, 5, '#4a4436'); r(9, 9, 6, 20, '#4a4436'); r(17, 9, 6, 20, '#4a4436'); r(8, 16, 8, 5, C.steel); r(16, 16, 8, 5, C.steel); r(9, 4, 14, 2, C.brown); break;
+      case 'botas': r(5, 8, 8, 16, C.dark); r(19, 8, 8, 16, C.dark); r(3, 22, 12, 6, C.ink); r(17, 22, 12, 6, C.ink); r(3, 22, 5, 4, C.steel); r(24, 22, 5, 4, C.steel); r(6, 12, 6, 1, C.brown); r(20, 12, 6, 1, C.brown); break;
+    }
+    return c.toDataURL();
+  }
+  G.recipeArt = function (rc) { return rc.art ? armorArt(rc.art) : G.icons[rc.give[0]].url; };
 })();

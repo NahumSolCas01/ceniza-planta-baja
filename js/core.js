@@ -19,8 +19,12 @@
     };
   };
   // Conversión del plano (píxeles) a metros
-  G.X = (px) => (px - 800) / 16;
-  G.Z = (py) => (py - 830) / 16;
+  // Plano nuevo: 12 px por metro, centro en (580, 1015)
+  G.PXM = 12;
+  G.X = (px) => (px - 580) / 12;
+  G.Z = (py) => (py - 1015) / 12;
+  G.toPX = (x) => x * 12 + 580;
+  G.toPY = (z) => z * 12 + 1015;
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   // ---------- Texturas ----------
@@ -30,8 +34,9 @@
     const x = c.getContext('2d');
     fn(x, size, G.rng(seed));
     const t = new THREE.CanvasTexture(c);
-    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter;
-    t.generateMipmaps = false; t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    // Mipmaps con muestreo "nearest": sigue viéndose pixelado de cerca, pero el piso lejano ya no parpadea ni pierde la textura
+    t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestMipmapNearestFilter;
+    t.generateMipmaps = true; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping;
     return t;
   }
   function fill(x, s, f) {
@@ -115,7 +120,7 @@
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uSnap = G.snapU;
       sh.vertexShader = 'uniform vec2 uSnap;\n' + sh.vertexShader.replace('#include <project_vertex>',
-        '#include <project_vertex>\nif(uSnap.x>0.0&&gl_Position.w>0.0){vec4 q=gl_Position;q.xy=floor(q.xy/q.w*uSnap+0.5)/uSnap*q.w;gl_Position=q;}');
+        '#include <project_vertex>\nif(uSnap.x>0.0&&gl_Position.w>1.2){vec4 q=gl_Position;q.xy=floor(q.xy/q.w*uSnap+0.5)/uSnap*q.w;gl_Position=q;}');
     };
     m.customProgramCacheKey = () => 'psx';
     return m;
@@ -136,6 +141,9 @@
     wood: mat(T.wood), woodOut: outMat(T.wood, 0x343c44), asph: outMat(T.asph, 0x3a424c), court: outMat(T.court, 0x3a424c),
     track: outMat(T.track, 0x343c44), rock: mat(T.rock), rockOut: outMat(T.rock, 0x3a424c), locker: mat(T.locker),
     bars: mat(T.bars, { transparent: false }), concMoon: outMat(T.conc, 0x46525e),
+    puddle: mat(null, { color: 0x15181b, shininess: 90, specular: 0x8a8a80, emissive: 0x0a0d10, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    puddleOut: mat(null, { color: 0x15181b, shininess: 90, specular: 0x8a8a80, emissive: 0x2a3440, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
+    paperF: mat(T.paper, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
     screen: mat(T.screen, { emissive: 0x9fd0a0 }), dark: mat(null, { color: 0x060403 }),
     bulb: new THREE.MeshBasicMaterial({ color: 0xffd9a0 }),
   };
@@ -173,7 +181,7 @@ void main(){
     G.scene = new THREE.Scene();
     G.scene.background = new THREE.Color(0x0a0705);
     G.scene.fog = new THREE.Fog(0x0a0705, 3, 30);
-    G.cam = new THREE.PerspectiveCamera(G.S.fov, 1, 0.05, 220);
+    G.cam = new THREE.PerspectiveCamera(G.S.fov, 1, 0.08, 260);
     G.scene.add(G.cam);
     G.rt = new THREE.WebGLRenderTarget(320, 240, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     G.post = new THREE.ShaderMaterial({
@@ -248,11 +256,14 @@ void main(){
         let g = me.geometry.index ? me.geometry.toNonIndexed() : me.geometry.clone();
         g.applyMatrix4(me.matrixWorld);
         if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-        let L = groups.get(me.material); if (!L) groups.set(me.material, (L = []));
-        L.push(g);
+        g.computeBoundingBox(); const bb = g.boundingBox;
+        const key = me.material.id + ':' + Math.floor((bb.min.x + bb.max.x) / 2 / 20) + ':' + Math.floor((bb.min.z + bb.max.z) / 2 / 20);
+        let L = groups.get(key); if (!L) groups.set(key, (L = { m: me.material, gs: [] }));
+        L.gs.push(g);
       });
     }
-    for (const [m, L] of groups) {
+    for (const [, LL] of groups) {
+      const m = LL.m, L = LL.gs;
       let cnt = 0; for (const g of L) cnt += g.attributes.position.count;
       const P = new Float32Array(cnt * 3), N = new Float32Array(cnt * 3), U = new Float32Array(cnt * 2);
       let o = 0;
@@ -260,7 +271,7 @@ void main(){
       const bg = new THREE.BufferGeometry();
       bg.setAttribute('position', new THREE.BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(N, 3)); bg.setAttribute('uv', new THREE.BufferAttribute(U, 2));
       bg.computeBoundingSphere();
-      const me = new THREE.Mesh(bg, m); me.castShadow = true; me.receiveShadow = true; me.frustumCulled = false;
+      const me = new THREE.Mesh(bg, m); me.castShadow = true; me.receiveShadow = true;
       parent.add(me);
     }
   }
@@ -322,7 +333,7 @@ void main(){
   };
 
   // ---------- Rejilla de navegación y visión ----------
-  const NC = 0.5, OX = -48, OZ = -43, NW = 192, NH = 170;
+  const NC = 0.5, OX = -46, OZ = -76, NW = 186, NH = 308;
   G.nav = { NC, OX, OZ, NW, NH, blk: new Uint8Array(NW * NH), opq: new Uint8Array(NW * NH) };
   G.buildNav = function () {
     const { blk, opq } = G.nav; blk.fill(0); opq.fill(0);
@@ -380,7 +391,7 @@ void main(){
     const ti = t % NW, tj = (t / NW) | 0;
     seen[s] = gen; gS[s] = 0; par[s] = -1; hpush(s, 0);
     let it = 0, found = false;
-    while (heap.length && it++ < 9000) {
+    while (heap.length && it++ < 14000) {
       const k = hpop(); if (k === t) { found = true; break; }
       const ci = k % NW, cj = (k / NW) | 0;
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {

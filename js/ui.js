@@ -31,7 +31,9 @@
     $('wep').textContent = WN[P.wep];
     const gun = P.wep === 'pistola' ? 'bala9' : P.wep === 'escopeta' ? 'cartucho' : null;
     $('ammo').textContent = gun ? P.mag[P.wep] + ' / ' + Inv.count(gun) : '';
-    $('tFl').classList.toggle('on', P.flash); $('tLi').classList.toggle('on', P.lighter);
+    const hasL = Inv.has('linterna'), bars = Math.ceil(P.fbat - 1e-6);
+    $('tFl').innerHTML = hasL ? 'LINTERNA <em>' + '▮'.repeat(bars) + '<s>' + '▮'.repeat(4 - bars) + '</s></em>' : '<s>SIN LINTERNA</s>';
+    $('tFl').classList.toggle('on', P.flash); $('tFl').classList.toggle('low', hasL && P.fbat < 0.5); $('tLi').classList.toggle('on', P.lighter);
     $('cross').style.display = G.view !== 'iso' && G.S.cross && !P.hidden ? '' : 'none';
     $('camov').style.display = P.camOn && !P.hidden ? '' : 'none';
     if (P.camOn) {
@@ -102,7 +104,7 @@
         <li><span>Casco</span><b>${a.casco}/2</b></li><li><span>Peto</span><b>${a.peto}/4</b></li>
         <li><span>Pantalón</span><b>${a.pantalon}/2</b></li><li><span>Botas</span><b>${a.botas}/2</b></li>
         <li class="tot"><span>Armadura</span><b>${G.armorTotal()}/10</b></li>
-        <li><span>Arma</span><b>${WN[P.wep]}</b></li><li><span>Vida</span><b>${Math.ceil(P.hp)}</b></li><li><span>Batería cámara</span><b>${Math.round(P.bat)}%</b></li>
+        <li><span>Arma</span><b>${WN[P.wep]}</b></li><li><span>Vida</span><b>${Math.ceil(P.hp)}</b></li><li><span>Linterna</span><b>${Inv.has('linterna') ? Math.ceil(P.fbat - 1e-6) + '/4' : '—'}</b></li><li><span>Pilas</span><b>${Inv.count('pila')}</b></li><li><span>Batería cámara</span><b>${Math.round(P.bat)}%</b></li>
       </ul>`;
   }
   function renderDesc() {
@@ -110,10 +112,11 @@
     if (!it) { $('idesc').innerHTML = '<p class="dim">Selecciona un objeto. Arrástralo para moverlo; [R] lo gira.</p>'; return; }
     const d = I[it.id];
     const acts = [];
-    if (d.heal || d.use) acts.push(['use', 'Usar']);
+    if (d.heal || d.use) acts.push(['use', it.id === 'pila' ? 'Recargar linterna' : it.id === 'linterna' ? (G.P.flash ? 'Apagar' : 'Encender') : 'Usar']);
     if (d.wep) acts.push(['use', G.P.wep === d.wep ? 'Equipado' : 'Equipar']);
     acts.push(['drop', 'Tirar']);
-    $('idesc').innerHTML = `<h3>${esc(d.n)}${it.q > 1 ? ' ×' + it.q : ''}</h3><p>${esc(d.d)}</p><div class="acts">${acts.map(([a, t]) => `<button data-a="${a}">${t}</button>`).join('')}</div>`;
+    const extra = it.id === 'linterna' ? ` Batería: ${Math.ceil(G.P.fbat - 1e-6)}/4.` : it.id === 'pila' ? ` Tienes ${Inv.count('pila')}.` : '';
+    $('idesc').innerHTML = `<h3>${esc(d.n)}${it.q > 1 ? ' ×' + it.q : ''}</h3><p>${esc(d.d + extra)}</p><div class="acts">${acts.map(([a, t]) => `<button data-a="${a}">${t}</button>`).join('')}</div>`;
   }
   $('idesc').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !sel) return;
@@ -180,16 +183,17 @@
   UI.openDiary = function (tab) {
     if (tab != null) UI.tab = tab;
     UI.open('diary'); G.A.play('page'); renderDiary();
+    if (G.padActive) UI.padNav('down');
   };
   function renderDiary() {
-    $('tabs').innerHTML = TABS.map((t, i) => `<button class="${i === UI.tab ? 'on' : ''}" data-t="${i}"><small>${i + 1}</small>${t}</button>`).join('') + '<button class="x" data-x="1">Cerrar</button>';
+    $('tabs').innerHTML = '<p class="lbrb">LB ◀ ▶ RB</p>' + TABS.map((t, i) => `<button class="${i === UI.tab ? 'on' : ''}" data-t="${i}"><small>${i + 1}</small>${t}</button>`).join('') + '<button class="x" data-x="1">Cerrar <small>(B)</small></button>';
     const pg = $('page');
     pg.innerHTML = '<h2>' + TABS[UI.tab] + '</h2>' + [pMap, pStory, pDocs, pSave, pCfg, pCraft][UI.tab]();
     if (UI.tab === 0) drawMap();
     if (UI.tab === 4) bindCfg();
   }
   UI.renderDiary = renderDiary;
-  UI.shiftTab = (d) => { UI.tab = (UI.tab + d + TABS.length) % TABS.length; G.A.play('page'); renderDiary(); };
+  UI.shiftTab = (d) => { UI.tab = (UI.tab + d + TABS.length) % TABS.length; G.A.play('page'); renderDiary(); if (G.padActive) UI.padNav('down'); };
   $('tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.x) { UI.close(); return; }
@@ -198,11 +202,12 @@
 
   function pMap() {
     const o = G.OBJ[G.F.obj];
-    return `<canvas id="map" width="900" height="790"></canvas><p class="dim">▲ tú · ◯ objetivo · ✕ cerrado · Cuartos sin visitar aparecen rayados.${o ? ' Objetivo: ' + esc(o.t) : ''}</p>`;
+    return `<div class="mapwrap"><canvas id="map" width="640" height="1072"></canvas><div class="mapleg"><p><b>Planta baja</b></p><p>▲ tú</p><p>◯ objetivo</p><p>✕ cerrado con llave</p><p class="dim">Los cuartos sin visitar aparecen rayados. El norte está arriba: patio de reclusos; al sur, la entrada.</p>${o ? '<p class="warn">Objetivo: ' + esc(o.t) + '</p>' : ''}</div></div>`;
   }
   function drawMap() {
     const cv = $('map'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
-    const s = Math.min(W / 1520, H / 1340), ox = (W - 1520 * s) / 2 - 35 * s, oy = (H - 1340 * s) / 2 - 150 * s;
+    const [bx1, by1, bx2, by2] = G.BOUNDS.px, bw = bx2 - bx1 + 10, bh = by2 - by1 + 10;
+    const s = Math.min(W / bw, H / bh), ox = (W - bw * s) / 2 - (bx1 - 5) * s, oy = (H - bh * s) / 2 - (by1 - 5) * s;
     const P = (px, py) => [ox + px * s, oy + py * s];
     x.fillStyle = '#c9b48a'; x.fillRect(0, 0, W, H);
     x.save();
@@ -210,17 +215,17 @@
       const [a, b, c, d] = r.px, [x1, y1] = P(a, b), [x2, y2] = P(c, d);
       if (G.F.visited.has(r.id)) {
         x.fillStyle = r.out ? 'rgba(95,107,58,.22)' : 'rgba(122,59,28,.16)'; x.fillRect(x1, y1, x2 - x1, y2 - y1);
-        x.fillStyle = '#2a1a10'; x.font = `${Math.round(22 * s * 1.6)}px "Special Elite", monospace`; x.textAlign = 'center';
-        wrap(x, r.name, (x1 + x2) / 2, (y1 + y2) / 2, x2 - x1 - 6);
+        x.fillStyle = '#2a1a10'; x.font = '15px "Special Elite", monospace'; x.textAlign = 'center';
+        if (!r.id.startsWith('pas')) wrap(x, r.name, (x1 + x2) / 2, (y1 + y2) / 2, x2 - x1 - 4);
       } else {
         x.save(); x.beginPath(); x.rect(x1, y1, x2 - x1, y2 - y1); x.clip(); x.strokeStyle = 'rgba(42,26,16,.18)'; x.lineWidth = 1;
         for (let k = -H; k < W + H; k += 9) { x.beginPath(); x.moveTo(k, 0); x.lineTo(k + H, H); x.stroke(); }
-        x.restore(); x.fillStyle = 'rgba(42,26,16,.35)'; x.font = '16px "Special Elite", monospace'; x.textAlign = 'center'; x.fillText('?', (x1 + x2) / 2, (y1 + y2) / 2 + 5);
+        x.restore(); if (!r.id.startsWith('pas')) { x.fillStyle = 'rgba(42,26,16,.35)'; x.font = '16px "Special Elite", monospace'; x.textAlign = 'center'; x.fillText('?', (x1 + x2) / 2, (y1 + y2) / 2 + 5); }
       }
     }
     x.strokeStyle = '#1b120b'; x.lineCap = 'square';
     for (const w of G.WALLS) {
-      x.lineWidth = w[0] === 'h' && (w[3] === 160 || w[3] === 1460) || w[0] === 'v' && (w[1] === 45 || w[1] === 1540) ? 4 : 3;
+      x.lineWidth = w[5] ? 4 : 2.5;
       const gaps = w[4].map(([c, g]) => [c - g / 2, c + g / 2]).sort((p, q) => p[0] - q[0]);
       let cur = w[0] === 'h' ? w[1] : w[2]; const end = w[0] === 'h' ? w[2] : w[3];
       const seg = (a, b) => { x.beginPath(); if (w[0] === 'h') { x.moveTo(...P(a, w[3])); x.lineTo(...P(b, w[3])); } else { x.moveTo(...P(w[1], a)); x.lineTo(...P(w[1], b)); } x.stroke(); };
@@ -228,10 +233,10 @@
       if (cur < end) seg(cur, end);
     }
     x.strokeStyle = '#7a1810'; x.lineWidth = 3;
-    for (const [id, px] of [['dir', 1462], ['sot', 1156]]) if (!G.F.unlocked.has(id)) { const [cx, cy] = P(px, 868); x.beginPath(); x.moveTo(cx - 7, cy - 7); x.lineTo(cx + 7, cy + 7); x.moveTo(cx + 7, cy - 7); x.lineTo(cx - 7, cy + 7); x.stroke(); }
+    for (const d of G.inter) if (d.type === 'door' && d.px && !G.F.unlocked.has(d.id)) { const [cx, cy] = P(d.px, d.py); x.beginPath(); x.moveTo(cx - 7, cy - 7); x.lineTo(cx + 7, cy + 7); x.moveTo(cx + 7, cy - 7); x.lineTo(cx - 7, cy + 7); x.stroke(); }
     const o = G.OBJ[G.F.obj];
-    if (o && o.room) { const r = G.ROOMS.find((q) => q.id === o.room), [cx, cy] = P((r.px[0] + r.px[2]) / 2, (r.px[1] + r.px[3]) / 2); x.strokeStyle = '#7a1810'; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, cy, 34 * s * 1.6, 22 * s * 1.6, 0, 0, 6.29); x.stroke(); }
-    const p = G.P, [px, py] = P(p.x * 16 + 800, p.z * 16 + 830), f = p.face;
+    if (o && o.room) { const r = G.ROOMS.find((q) => q.id === o.room), [cx, cy] = P((r.px[0] + r.px[2]) / 2, (r.px[1] + r.px[3]) / 2); x.strokeStyle = '#7a1810'; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, cy, Math.max(26, (r.px[2] - r.px[0]) * s * 0.42), Math.max(18, (r.px[3] - r.px[1]) * s * 0.42), 0, 0, 6.29); x.stroke(); }
+    const p = G.P, [px, py] = P(G.toPX(p.x), G.toPY(p.z)), f = p.face;
     x.translate(px, py); x.rotate(-f); x.fillStyle = '#7a1810'; x.beginPath(); x.moveTo(0, -11); x.lineTo(7, 8); x.lineTo(-7, 8); x.closePath(); x.fill();
     x.restore();
   }
@@ -280,23 +285,24 @@
   function pCfg() {
     let h = '<div class="cfg">';
     for (const [sec, rows] of CFG) {
-      h += `<section><h3>${sec}</h3>`;
+      h += `<section${sec === 'Controles' ? ' class="wide"' : ''}><h3>${sec}</h3>`;
       for (const [k, label, a, b, st] of rows) {
         const v = G.S[k];
         if (Array.isArray(a)) h += `<label>${label}<select id="c-${k}">${a.map((o) => `<option value="${o}" ${o == v ? 'selected' : ''}>${o}p</option>`).join('')}</select></label>`;
         else if (a == null) h += `<label class="chk">${label}<input type="checkbox" id="c-${k}" ${v ? 'checked' : ''}></label>`;
         else h += `<label>${label} <output id="o-${k}">${(+v).toFixed(st < 1 ? 2 : 0)}</output><input type="range" id="c-${k}" min="${a}" max="${b}" step="${st}" value="${v}"></label>`;
       }
-      if (sec === 'Controles') h += `<p>Cámara: <button data-view="fp" class="${G.view === 'fp' ? 'on' : ''}">1.ª persona</button> <button data-view="tp" class="${G.view === 'tp' ? 'on' : ''}">3.ª persona</button> <button data-view="iso" class="${G.view === 'iso' ? 'on' : ''}">Isométrica</button></p>` + CONTROLS;
+      if (sec === 'Controles') h += `<h3>Mando</h3>${PADSVG}<h3>Lista completa</h3><p>Cámara: <button data-view="fp" class="${G.view === 'fp' ? 'on' : ''}">1.ª persona</button> <button data-view="tp" class="${G.view === 'tp' ? 'on' : ''}">3.ª persona</button> <button data-view="iso" class="${G.view === 'iso' ? 'on' : ''}">Isométrica</button></p>` + CONTROLS;
       h += '</section>';
     }
     return h + '</div>';
   }
+  const PADSVG = padDiagram();
   const CONTROLS = `<table class="ctl"><thead><tr><th>Acción</th><th>Teclado y ratón</th><th>Mando</th></tr></thead><tbody>${[
     ['Moverse / mirar', 'WASD / ratón (o flechas)', 'Stick izq. / stick der.'], ['Saltar', 'Espacio', 'A'], ['Correr', 'Shift', 'L3 (clic stick izq.)'],
     ['Agacharse / caminar en cuclillas', 'C', 'B (toque)'], ['Tirarse al piso / arrastrarse', 'Z', 'B (mantener)'], ['Atacar (cuchillo, puño, disparo)', 'Clic izquierdo', 'RT'],
     ['Apuntar (a la cabeza en isométrica)', 'Clic derecho', 'LT'], ['Linterna', 'F', 'LB'], ['Encendedor', 'G', 'RB'], ['Equipar cámara', 'Q', 'Cruceta ↑'], ['Visión nocturna', 'N', 'Cruceta ↓'],
-    ['Lanzar objeto', 'T', 'Cruceta ←'], ['Cambiar arma', '1 2 3 4 / rueda', 'Cruceta →'], ['Interactuar / recargar', 'E / R', 'X'], ['Curación rápida', 'H', '—'],
+    ['Lanzar objeto', 'T', 'Cruceta ←'], ['Cambiar arma', '1 2 3 4 / rueda', 'Cruceta →'], ['Interactuar / recargar arma', 'E / R', 'X'], ['Recargar linterna (2 pilas)', 'F con la linterna vacía, o desde el inventario', 'LB con la linterna vacía'], ['Curación rápida', 'H', '—'],
     ['Inventario', 'Tab o I', 'Y'], ['Mapa', 'M', 'Back / View'], ['Diario', 'J o Esc', 'Start / Menu'], ['Cambiar cámara', 'V', 'R3 (clic stick der.)'],
   ].map((r) => '<tr>' + r.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('')}</tbody></table>`;
   function bindCfg() {
@@ -312,15 +318,48 @@
   }
   function pCraft() {
     const P = G.P;
-    return '<p class="dim">Combina materiales para fabricar armas, munición y piezas de armadura. La armadura total va de 0 a 10.</p><div class="craft">' + G.RECIPES.map((r, i) => {
+    return '<p class="dim">Combina materiales para fabricar armas, munición y piezas de armadura. La armadura total va de 0 a 10. Los materiales escasean: no alcanza para fabricarlo todo.</p><div class="craft">' + G.RECIPES.map((r, i) => {
       let ok = true;
-      const chips = Object.entries(r.req).map(([id, q]) => { const have = Inv.count(id), en = have >= q; if (!en) ok = false; return `<span class="${en ? 'ok' : 'no'}">${esc(I[id].n)} ${have}/${q}</span>`; }).join('');
+      const chips = Object.entries(r.req).map(([id, q]) => { const have = Inv.count(id), en = have >= q; if (!en) ok = false; return `<li class="${en ? 'ok' : 'no'}"><img src="${G.icons[id].url}" alt=""><span>${esc(I[id].n)}</span><b>${have}/${q}</b></li>`; }).join('');
       let note = '';
       if (r.armor) { const cur = P.armor[r.armor[0]]; if (cur >= r.armor[1]) { ok = false; note = 'Ya lo tienes'; } else if (r.needs && P.armor[r.needs[0]] < r.needs[1]) { ok = false; note = 'Primero: Peto reforzado'; } }
       if (r.give && I[r.give[0]].wep && Inv.has(r.give[0])) { ok = false; note = 'Ya la tienes'; }
       const eff = r.armor ? `${r.armor[0] === 'pantalon' ? 'pantalón' : r.armor[0]} → ${r.armor[1]} pts` : r.give ? I[r.give[0]].d : '';
-      return `<div class="rc"><div><b>${esc(r.n)}</b> <small>${r.kind}</small><br><small class="dim">${esc(eff)}</small></div><div class="chips">${chips}</div><button data-craft="${i}" ${ok ? '' : 'disabled'}>${note || 'Fabricar'}</button></div>`;
+      return `<div class="rc${ok ? ' can' : ''}"><div class="art"><img src="${G.recipeArt(r)}" alt=""></div><div class="rn"><b>${esc(r.n)}</b><small>${r.kind}</small></div><p class="eff">${esc(eff)}</p><p class="mt">Materiales</p><ul class="mats">${chips}</ul><button data-craft="${i}" ${ok ? '' : 'disabled'}>${note || 'Fabricar'}</button></div>`;
     }).join('') + '</div>';
+  }
+
+  // ---------- Esquema del mando ----------
+  function padDiagram() {
+    const o = 250; // desplazamiento horizontal del cuerpo del mando
+    const P = (x, y) => `${x + o},${y}`;
+    const body = `M${P(250, 110)} Q${P(380, 95)} ${P(510, 110)} Q${P(575, 118)} ${P(590, 180)} Q${P(605, 260)} ${P(585, 305)} Q${P(570, 330)} ${P(540, 320)} Q${P(505, 300)} ${P(480, 255)} L${P(280, 255)} Q${P(255, 300)} ${P(220, 320)} Q${P(190, 330)} ${P(175, 305)} Q${P(155, 260)} ${P(170, 180)} Q${P(185, 118)} ${P(250, 110)} Z`;
+    const btn = (x, y, r, t, fill) => `<circle cx="${x + o}" cy="${y}" r="${r}" fill="${fill || '#2a1a10'}" stroke="#1b120b" stroke-width="2"/>${t ? `<text x="${x + o}" y="${y + 5}" text-anchor="middle" class="bt">${t}</text>` : ''}`;
+    const L = [ // [texto, y de la etiqueta, lado, x, y del control]
+      ['LT · Apuntar (a la cabeza en isométrica)', 52, 'l', 255, 72], ['LB · Linterna (vacía: recarga con 2 pilas)', 84, 'l', 245, 100],
+      ['Stick izq. · Moverse · L3: correr', 150, 'l', 265, 170], ['Cruceta ↑ Cámara · ↓ Visión nocturna', 206, 'l', 300, 225], ['Cruceta ← Lanzar · → Cambiar arma', 226, 'l', 300, 232],
+      ['Back / View · Mapa', 282, 'l', 345, 152],
+      ['RT · Atacar / disparar', 52, 'r', 505, 72], ['RB · Encendedor', 84, 'r', 515, 100], ['Y · Inventario', 124, 'r', 505, 145],
+      ['X · Interactuar / recargar', 150, 'r', 480, 170], ['B · Agacharse · mantener: tirarse', 176, 'r', 530, 170], ['A · Saltar · levantarse', 202, 'r', 505, 195],
+      ['Stick der. · Mirar · R3: cámara', 248, 'r', 445, 225], ['Start / Menu · Diario', 282, 'r', 415, 152],
+    ];
+    const lines = L.map(([t, y, side, cx, cy]) => {
+      const tx = side === 'l' ? 8 : 1252, lx = side === 'l' ? 402 : 858;
+      return `<polyline points="${side === 'l' ? 398 : 862},${y - 4} ${lx},${y - 4} ${cx + o},${cy}" fill="none" stroke="#7a1810" stroke-width="1.4"/><text x="${tx}" y="${y}" text-anchor="${side === 'l' ? 'start' : 'end'}" class="lt">${t}</text>`;
+    }).join('');
+    return `<svg class="padsvg" viewBox="0 0 1260 360" role="img" aria-label="Esquema del mando con la función de cada botón">
+      <rect x="${225 + o}" y="62" width="60" height="22" rx="6" fill="#3a2416"/><text x="${255 + o}" y="78" text-anchor="middle" class="bt">LT</text>
+      <rect x="${475 + o}" y="62" width="60" height="22" rx="6" fill="#3a2416"/><text x="${505 + o}" y="78" text-anchor="middle" class="bt">RT</text>
+      <rect x="${210 + o}" y="92" width="80" height="16" rx="5" fill="#5a3a22"/><text x="${250 + o}" y="105" text-anchor="middle" class="bt">LB</text>
+      <rect x="${470 + o}" y="92" width="80" height="16" rx="5" fill="#5a3a22"/><text x="${510 + o}" y="105" text-anchor="middle" class="bt">RB</text>
+      <path d="${body}" fill="#5a4a32" stroke="#1b120b" stroke-width="3"/>
+      ${btn(265, 170, 22, 'L')}${btn(445, 225, 22, 'R')}
+      <path d="M${P(292, 218)} h16 v-16 h14 v16 h16 v14 h-16 v16 h-14 v-16 h-16z" fill="#2a1a10" transform="translate(-7,0)"/>
+      ${btn(345, 152, 8, '', '#1b120b')}${btn(415, 152, 8, '', '#1b120b')}
+      ${btn(505, 145, 12, 'Y', '#8a6a1a')}${btn(480, 170, 12, 'X', '#2a4a6a')}${btn(530, 170, 12, 'B', '#7a1810')}${btn(505, 195, 12, 'A', '#3a5a2a')}
+      ${lines}
+      <text x="630" y="345" text-anchor="middle" class="lt">En menús: cruceta o stick para moverte · A elige · B cierra · LB / RB cambian de sección del diario</text>
+    </svg>`;
   }
 
   // ---------- Lector de documentos ----------
@@ -339,23 +378,41 @@
   };
 
   // ---------- Navegación de menús con mando ----------
+  function padFocus(el) {
+    for (const o of document.querySelectorAll('.padf')) o.classList.remove('padf');
+    if (!el) return;
+    el.classList.add('padf'); const lab = el.closest('label'); if (lab) lab.classList.add('padf');
+    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
+    (lab || el).scrollIntoView({ block: 'nearest' });
+  }
+  UI.padFocus = padFocus;
   UI.padNav = function (a) {
     if (G.ui === 'inv') return UI.invNav(a);
-    const root = $(G.ui); if (!root) return;
-    if (G.ui === 'diary' && (a === 'lb' || a === 'rb')) return UI.shiftTab(a === 'lb' ? -1 : 1);
+    const root = G.ui === 'diary' ? $('page') : $(G.ui); if (!root) return;
+    if (G.ui === 'diary' && (a === 'lb' || a === 'rb')) { UI.shiftTab(a === 'lb' ? -1 : 1); return; }
     const els = [...root.querySelectorAll('button:not([disabled]),input,select')].filter((e) => e.offsetParent !== null);
     if (!els.length) return;
     let i = els.indexOf(document.activeElement);
+    if (i >= 0 && !els[i].classList.contains('padf')) padFocus(els[i]);
+    if (i < 0 && a !== 'ok') { padFocus(els[0]); return; }
     const cur = els[i];
     if ((a === 'left' || a === 'right') && cur && (cur.type === 'range' || cur.tagName === 'SELECT')) {
       if (cur.type === 'range') { const st = +cur.step || 1; cur.value = +cur.value + (a === 'right' ? st : -st); }
       else cur.selectedIndex = G.clamp(cur.selectedIndex + (a === 'right' ? 1 : -1), 0, cur.options.length - 1);
-      cur.dispatchEvent(new Event('input', { bubbles: true })); return;
+      cur.dispatchEvent(new Event('input', { bubbles: true })); G.A.play('click'); return;
     }
     if (a === 'up' || a === 'left') i = i <= 0 ? els.length - 1 : i - 1;
     else if (a === 'down' || a === 'right') i = i < 0 || i >= els.length - 1 ? 0 : i + 1;
-    else if (a === 'ok') { if (cur) { if (cur.type === 'checkbox') { cur.checked = !cur.checked; cur.dispatchEvent(new Event('input', { bubbles: true })); } else cur.click(); } else els[0].focus(); return; }
+    else if (a === 'ok') {
+      if (cur) {
+        if (cur.type === 'checkbox') { cur.checked = !cur.checked; cur.dispatchEvent(new Event('input', { bubbles: true })); }
+        else if (cur.tagName === 'BUTTON') { const key = cur.dataset.t || cur.dataset.save || cur.dataset.load || cur.dataset.craft || cur.dataset.view || cur.dataset.doc; const k2 = Object.keys(cur.dataset)[0]; cur.click(); const again = k2 && root.querySelector(`[data-${k2}="${key}"]`); if (again && again.offsetParent !== null) padFocus(again); }
+      } else padFocus(els[0]);
+      return;
+    }
     else return;
-    els[i].focus(); els[i].scrollIntoView({ block: 'nearest' });
+    G.A.play('click');
+    padFocus(els[i]);
   };
+  UI.padHint = function (on) { const h = $('padhint'); if (h) h.classList.toggle('hide', !on); };
 })();
