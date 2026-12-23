@@ -6,7 +6,7 @@
   const MA = {
     cloth: am(T.cloth), olive: am(T.olive), black: am(null, { color: 0x2e2b27 }), lens: am(null, { color: 0x3a2a10, emissive: 0x6a4a18 }),
     steel: am(T.metal), flesh: am(T.flesh), pink: am(T.pink), mouth: am(null, { color: 0x2a0a06 }), teeth: am(null, { color: 0x9a8a50 }),
-    eye: am(null, { color: 0x080404, emissive: 0x200404 }), wood: am(T.wood), bell: am(null, { color: 0x8a7030, emissive: 0x201808 }), blood: new THREE.MeshBasicMaterial({ color: 0x5a0a06 }),
+    eye: am(null, { color: 0x080404, emissive: 0x200404 }), wood: am(T.wood), bell: am(null, { color: 0x8a7030, emissive: 0x201808 }), blood: G.fogMat(new THREE.MeshBasicMaterial({ color: 0x5a0a06 })),
   };
   const box = (w, h, d) => G.boxGeo(w, h, d, 0.5);
   function part(geo, m, x, y, z, p) { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; p.add(me); return me; }
@@ -136,7 +136,7 @@
     return { root, body, legL, legR, armL, armR, head, bell };
   }
 
-  const ST = { patrol: 1.0, investigate: 1.5, chase: 2.85, search: 1.3 };
+  const ST = { patrol: 1.0, investigate: 1.5, chase: 2.85, search: 1.3, hunt: 1.9, leave: 2.0 };
   class Prisoner {
     constructor(id, x, z) {
       this.id = id; this.x = x; this.z = z; this.home = { x, z }; this.hp = 100; this.dead = false;
@@ -158,10 +158,25 @@
     alert(x, z, sure) {
       if (this.dead) return;
       if (sure) { if (this.state !== 'chase') { G.A.play('groan', this.x, this.z); G.P.adr = Math.min(100, G.P.adr + 6); } this.state = 'chase'; this.lost = 0; this.last = { x, z }; }
-      else if (this.state !== 'chase') { this.state = 'investigate'; this.goal = { x, z }; this.path = null; this.repath = 0; }
+      else if (this.state !== 'chase' && this.state !== 'hunt') { this.state = 'investigate'; this.goal = { x, z }; this.invSpd = 1.5; this.path = null; this.repath = 0; }
+    }
+    // Ruido del jugador. Cerca: va directo al origen y rápido. Lejos: se acerca solo una parte del camino, más lento.
+    hear(x, z, near) {
+      if (this.dead || this.state === 'chase' || this.state === 'hunt') return;
+      if (near) { this.alert(x, z, false); this.invSpd = 2.1; return; }
+      if (this.state === 'investigate' && this.invSpd > 1.5) return;
+      const g = randomNear(this.x + (x - this.x) * 0.45, this.z + (z - this.z) * 0.45, 2.5); if (!g) return;
+      this.alert(g.x, g.z, false); this.invSpd = 1.3;
+    }
+    // El jugador se escondió sin que lo viera entrar: revisa los casilleros o pierde el interés, según la distancia que sacó
+    loseTo(l) {
+      const d = Math.hypot(this.x - l.x, this.z - l.z), r = G.roomAt(l.x, l.z);
+      this.last = { x: l.x, z: l.z }; this.path = null; this.repath = 0; this.wind = 0; this.away = r;
+      if (Math.random() < G.clamp((d - 6) / 12, 0.1, 0.9)) { this.state = 'search'; this.searchT = 5; this.goal = null; this.last = { x: this.x, z: this.z }; }
+      else { this.state = 'hunt'; this.spot = { x: l.x, z: l.z }; this.huntT = 10; this.arrived = false; this.goal = null; this.tries = 25; }
     }
     canSee() {
-      const P = G.P; if (P.hidden && !P.hiddenSeen.has(this.id)) return false;
+      const P = G.P; if (P.hidden) return P.hiddenSeen.has(this.id);
       const dx = P.x - this.x, dz = P.z - this.z, d = Math.hypot(dx, dz);
       let range = P.flash ? 19 : P.lighter ? 12 : 7;
       const room = G.roomAt(P.x, P.z); if (room && room.out) range = Math.max(range, 11);
@@ -175,7 +190,7 @@
     moveTo(tx, tz, spd, dt) {
       const P = { x: this.x, z: this.z };
       if (G.walkLine(this.x, this.z, tx, tz)) { this.path = [{ x: tx, z: tz }]; this.pi = 0; }
-      else if (!this.path || this.repath <= 0) { this.path = G.findPath(this.x, this.z, tx, tz); this.pi = 1; this.repath = 0.8; }
+      else if (!this.path || this.repath <= 0) { this.path = G.findPath(this.x, this.z, tx, tz); this.pi = 1; this.repath = this.path && this.path.partial ? 2.2 + Math.random() : 0.8; }
       if (!this.path || !this.path.length) return true;
       let wp = this.path[Math.min(this.pi, this.path.length - 1)];
       let dx = wp.x - this.x, dz = wp.z - this.z, d = Math.hypot(dx, dz);
@@ -201,32 +216,55 @@
       this.regenT -= dt; if (this.regenT <= 0) { this.regenT = 30; this.hp = Math.min(100, this.hp + 5); }
       const dx = P.x - this.x, dz = P.z - this.z, dist = Math.hypot(dx, dz);
       const sees = P.dead ? false : this.canSee();
+      const thru = dist < 2.2 && !P.hidden && G.gateBetween(this.x, this.z, P.x, P.z); // una reja cerrada de por medio
       if (sees) { if (this.state !== 'chase') { G.A.play('groan', this.x, this.z); P.adr = Math.min(100, P.adr + 8); } this.state = 'chase'; this.lost = 0; this.last = { x: P.x, z: P.z }; }
       let moving = false, spd = ST[this.state] || 1;
       if (this.stun > 0) { this.stun -= dt; }
       else if (this.wind > 0) {
         this.wind -= dt; this.face = Math.atan2(-dx, -dz);
         if (this.wind <= 0) {
-          this.atkCd = 5;
+          this.atkCd = G.diff().cd;
           const reach = P.hidden ? 1.6 : 1.9;
-          if (dist < reach && !P.dead && (sees || P.hidden)) { G.hurtPlayer(10, this); G.A.play('punch', P.x, P.z); }
+          if (dist < reach && !P.dead && (P.hidden ? sees : !thru)) { G.hurtPlayer(10 * G.diff().e, this); G.A.play('punch', P.x, P.z); }
           else G.A.play('swing', this.x, this.z);
         }
       } else if (this.state === 'chase') {
-        const tgt = sees ? { x: P.x, z: P.z } : this.last;
-        if (dist < 1.45 && (sees || (P.hidden && P.hiddenSeen.has(this.id)))) { if (this.atkCd <= 0) { this.wind = 0.7; G.A.play('groan', this.x, this.z); } }
+        const tgt = sees ? (P.hidden ? { x: P.hidden.x, z: P.hidden.z } : { x: P.x, z: P.z }) : this.last;
+        if (dist < 1.45 && sees && !thru) { if (this.atkCd <= 0) { this.wind = 0.7; G.A.play('groan', this.x, this.z); } }
         else if (tgt) { moving = !this.moveTo(tgt.x, tgt.z, spd, dt) || moving; if (!moving && !sees) this.lost += dt * 3; moving = true; }
         if (!sees) { this.lost += dt; if (this.lost > 6) { this.state = 'search'; this.searchT = 9; this.goal = null; P.hiddenSeen.delete(this.id); } }
+      } else if (this.state === 'hunt') {
+        // Llega al escondite, revisa 10 segundos y se va del cuarto
+        if (!this.arrived) { this.tries -= dt; if (this.moveTo(this.spot.x, this.spot.z, spd, dt) || Math.hypot(this.spot.x - this.x, this.spot.z - this.z) < 0.9 || this.tries <= 0) { this.arrived = true; this.look = 0; } moving = !this.arrived; }
+        else {
+          this.huntT -= dt; this.look -= dt;
+          if (this.look <= 0) { this.look = 1.4 + Math.random() * 1.6; this.goal = Math.random() < 0.6 ? randomNear(this.spot.x, this.spot.z, 2.6) : null; this.path = null; this.repath = 0; this.turn = this.face + (Math.random() - 0.5) * 3; }
+          if (this.goal) { if (this.moveTo(this.goal.x, this.goal.z, 1.0, dt)) this.goal = null; moving = true; } else this.face += (this.turn - this.face) * Math.min(1, dt * 2);
+          if (this.huntT <= 0) { this.state = 'leave'; this.goal = null; this.tries = 30; G.A.play('groan', this.x, this.z); }
+        }
+      } else if (this.state === 'leave') {
+        // Meta en otro cuarto al que sí pueda llegar (sin rejas cerradas de por medio)
+        if (!this.goal) {
+          for (let i = 0, n = 0; i < 90 && n < 16 && !this.goal; i++) {
+            const g = randomNear(this.x, this.z, 26), r = g && G.roomAt(g.x, g.z);
+            if (!r || r === this.away || Math.hypot(g.x - this.x, g.z - this.z) < 6) continue;
+            n++; const p = G.findPath(this.x, this.z, g.x, g.z); if (p && !p.partial) { this.goal = g; this.path = p; this.pi = 1; this.repath = 3; }
+          }
+          if (!this.goal) this.goal = this.home;
+        }
+        this.tries -= dt; moving = true;
+        if (this.moveTo(this.goal.x, this.goal.z, spd, dt) || this.tries <= 0) { this.state = 'patrol'; this.home = { x: this.x, z: this.z }; this.goal = null; }
       } else if (this.state === 'investigate' || this.state === 'search') {
         if (this.state === 'search') { this.searchT -= dt; if (this.searchT <= 0) { this.state = 'patrol'; this.goal = null; } }
         if (!this.goal) { const c = this.last || this; this.goal = randomNear(c.x, c.z, 5); this.path = null; }
-        if (this.goal) { if (this.moveTo(this.goal.x, this.goal.z, spd, dt)) { if (this.state === 'investigate') { this.state = 'search'; this.searchT = 6; this.last = this.goal; } this.goal = null; } moving = true; }
+        if (this.goal) { if (this.moveTo(this.goal.x, this.goal.z, this.state === 'investigate' ? this.invSpd || spd : spd, dt)) { if (this.state === 'investigate') { this.state = 'search'; this.searchT = 6; this.last = this.goal; } this.goal = null; } moving = true; }
       } else {
         if (!this.goal || Math.random() < 0.002) { this.goal = randomNear(this.home.x, this.home.z, 11); this.path = null; this.idle = 1 + Math.random() * 3; }
         if (this.idle > 0) this.idle -= dt;
         else if (this.goal && this.moveTo(this.goal.x, this.goal.z, spd, dt)) this.goal = null;
         moving = this.idle <= 0;
       }
+      m.root.visible = dist < 45;
       // separación entre prisioneros
       for (const o of G.enemies) if (o !== this && !o.dead) { const ex = this.x - o.x, ez = this.z - o.z, d = Math.hypot(ex, ez); if (d < 0.7 && d > 0.01) { this.x += (ex / d) * (0.7 - d) * 0.5; this.z += (ez / d) * (0.7 - d) * 0.5; } }
       if (moving && this.bellT <= 0) { this.bellT = 1.6 + Math.random() * 2.5; G.A.play('bell', this.x, this.z); }
@@ -246,7 +284,7 @@
     for (let i = 0; i < 20; i++) { const a = Math.random() * 6.28, d = Math.random() * r, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (G.walkable(px, pz)) return { x: px, z: pz }; }
     return null;
   }
-  G.Prisoner = Prisoner;
+  G.Prisoner = Prisoner; G.randomNear = randomNear;
 
   // ---------- Partículas de sangre ----------
   const parts = [];

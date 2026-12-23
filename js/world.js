@@ -4,7 +4,6 @@
   const { X, Z } = G, M = G.M;
   const R = G.rng(2027);
   const rr = (a, b) => a + R() * (b - a);
-  M.tileMoon.polygonOffset = true; M.tileMoon.polygonOffsetFactor = -1; M.tileMoon.polygonOffsetUnits = -1;
 
   // ---------- Cuartos ----------
   const ROOMS = [
@@ -147,7 +146,7 @@
   // Charco: refleja la linterna
   function puddle(x, z, r, out) {
     const g = new THREE.CircleGeometry(1, 7); g.rotateX(-Math.PI / 2);
-    G.add(g, out ? M.puddleOut : M.puddle, x, 0.025, z, { ry: rr(0, 6), sc: [r * rr(0.8, 1.4), 1, r * rr(0.6, 1.1)] });
+    G.add(g, out ? M.puddleOut : M.puddle, x, 0.05, z, { ry: rr(0, 6), sc: [r * rr(0.8, 1.4), 1, r * rr(0.6, 1.1)] });
   }
   // Gotera: gotas que caen del techo sobre un charco
   function drip(x, z) { puddle(x, z, rr(0.6, 1.2)); G.drips.push({ x: x + rr(-0.2, 0.2), z: z + rr(-0.2, 0.2), t: rr(0, 2), y: 3.1, d: null }); }
@@ -155,10 +154,10 @@
   function litter(x, z, k) {
     for (let i = 0; i < k; i++) {
       const g = new THREE.PlaneGeometry(rr(0.18, 0.32), rr(0.25, 0.4)); g.rotateX(-Math.PI / 2);
-      G.add(g, M.paperF, x + rr(-1.5, 1.5), 0.03, z + rr(-1.5, 1.5), { ry: rr(0, 6) });
+      G.add(g, M.paperF, x + rr(-1.5, 1.5), 0.06, z + rr(-1.5, 1.5), { ry: rr(0, 6) });
     }
   }
-  G.pile = pile; G.debris = debris;
+  G.pile = pile; G.debris = debris; G.doorPts = doors;
 
   // Atajos por rectángulo en px del plano
   function B(a, b, c, d, h, m, o) { return G.box((X(a) + X(c)) / 2, (Z(b) + Z(d)) / 2, Math.abs(X(c) - X(a)), Math.abs(Z(d) - Z(b)), h, m, o); }
@@ -177,23 +176,25 @@
 
   G.buildWorld = function () {
     G.scene.add(G.world); G.scene.add(G.ceil);
+    for (const g of GATES) doors.push({ x: X(g.px), z: Z(g.py), w: g.w / G.PXM });
     // ---- Suelos exteriores ----
-    floor(55, 133, 1108, 470, M.dirt, 0);
-    floor(55, 1515, 1108, 1897, M.grass, 0);
-    floor(93, 180, 476, 388, M.court, 0.02);
-    floor(514, 180, 807, 417, M.concOut, 0.02);
-    floor(495, 1680, 580, 1897, M.concOut, 0.02);
-    floor(580, 1685, 912, 1897, M.asph, 0.02);
-    floor(418, 1680, 748, 1700, M.concOut, 0.02);
+    // Cada zona tiene su propio suelo: nada pasa por debajo del vestíbulo ni se encima a la misma altura
+    floor(55, 133, 1108, 470, M.fDirt, 0);
+    floor(55, 1515, 418, 1897, M.fGrass, 0); floor(748, 1515, 1108, 1897, M.fGrass, 0); floor(418, 1680, 748, 1897, M.fGrass, 0);
+    floor(93, 180, 476, 388, M.fCourt, 0.03);
+    floor(514, 180, 807, 417, M.fConcOut, 0.03);
+    floor(418, 1680, 748, 1700, M.fConcOut, 0.03);
+    floor(495, 1700, 580, 1897, M.fConcOut, 0.03);
+    floor(580, 1700, 912, 1897, M.fAsph, 0.03);
     // pista ovalada
-    ring(X(955), Z(298), 9.6, 10, 8.4, 8.8, M.track, 0.025);
+    ring(X(955), Z(298), 9.6, 10, 8.4, 8.8, M.fTrack, 0.03);
     // ---- Suelos interiores ----
     for (const r of G.ROOMS) {
       if (r.out && r.id !== 'pat') continue;
       const [a, b, c, d] = r.px;
-      if (r.id === 'pat') { floor(a, b, c, d, M.grass, 0.01); ring(X(583), Z(1000), 9.3, 5.3, 8.3, 4.3, M.concOut, 0.03); continue; }
-      if (r.id === 'bajL' || r.id === 'bajR') { const L = r.id === 'bajL'; if (L) floor(170, b, c, d, M.tile, 0.01); else floor(a, b, 993, d, M.tile, 0.01); floor(a, b, c, b + 6, M.tile, 0.01); floor(a, d - 6, c, d, M.tile, 0.01); continue; }
-      const m = r.id.startsWith('pas') ? M.conc : r.id === 'aud' || r.id === 'bib' || r.id === 'dir' ? M.wood : M.tile;
+      if (r.id === 'pat') { floor(a, b, c, d, M.fGrass, 0.01); ring(X(583), Z(1000), 9.3, 5.3, 8.3, 4.3, M.fConcOut, 0.04); continue; }
+      if (r.id === 'bajL' || r.id === 'bajR') { const L = r.id === 'bajL'; if (L) floor(170, b, c, d, M.fTile, 0.01); else floor(a, b, 993, d, M.fTile, 0.01); const u = L ? a : 993, v = L ? 170 : c; floor(u, b, v, b + 6, M.fTile, 0.01); floor(u, d - 6, v, d, M.fTile, 0.01); continue; }
+      const m = r.id.startsWith('pas') ? M.fConc : r.id === 'aud' || r.id === 'bib' || r.id === 'dir' ? M.fWood : M.fTile;
       floor(a, b, c, d, m, 0.01);
     }
 
@@ -226,7 +227,7 @@
     wallV(583, 635, 800, [[770, 30]], inner);
     wallH(252, 913, 800, [[500, 30]], inner);
     wallH(252, 418, 1020, [], inner); wallH(748, 913, 1020, [], inner);
-    wallV(418, 800, 1515, [[1100, 30, 1], [1320, 30], [1490, 28]], inner);
+    wallV(418, 800, 1515, [[1320, 30], [1490, 28]], inner);
     wallV(748, 800, 1515, [[1320, 30]], inner);
     wallH(418, 748, 1185, [[583, 40]], inner);
     wallH(252, 418, 1295, [[331, 30]], innerC); wallH(748, 913, 1295, [[828, 30]], innerC);
@@ -235,7 +236,6 @@
     // Brechas saltables
     breach(880, 1515, 34, true, M.brick);
     breach(252, 718, 30, false, M.conc);
-    breach(418, 1100, 30, false, M.brick);
     breach(1030, 579, 30, true, M.conc);
     // Ruinas de la planta alta sobre los muros exteriores (columnas y losas rotas)
     upperRuins();
@@ -272,7 +272,7 @@
 
     // ---- Exterior: patio de reclusos ----
     hoop(X(110), Z(284), 1); hoop(X(460), Z(284), -1);
-    G.box(X(284), Z(284), 0.12, (388 - 180) / G.PXM, 0.02, M.concOut, { col: false, y0: 0.025 });
+    G.box(X(284), Z(284), 0.12, (388 - 180) / G.PXM, 0.03, M.concOut, { col: false, y0: 0.025 });
     B(528, 192, 792, 213, 1.1, M.metalOut); // rack de mancuernas
     for (const px of [563, 660, 757]) { B(px - 10, 245, px + 10, 305, 0.5, M.metalOut); G.box(X(px), Z(258), 2.2, 0.08, 0.08, M.metalOut, { y0: 1.0, col: false }); }
     B(528, 350, 652, 398, 0.25, M.concOut); squat(X(590), Z(374)); pullup(X(728), Z(374));
@@ -289,7 +289,7 @@
     G.box(X(458) + 0.6, Z(1715), 1.1, 0.02, 0.7, M.rustOut, { y0: 5.4, col: false, rz: -0.2 });
     B(437, 1842, 487, 1880, 2.4, M.concOut); B(433, 1838, 491, 1884, 0.15, M.rustOut, { y0: 2.4, col: false });
     B(842, 1828, 884, 1868, 2.4, M.concOut); B(838, 1824, 888, 1872, 0.15, M.rustOut, { y0: 2.4, col: false });
-    for (const px of [593, 650, 708, 766, 824, 882]) { G.box(X(px), Z(1730), 0.08, 5.6, 0.01, M.concOut, { col: false, y0: 0.03 }); G.box(X(px), Z(1850), 0.08, 5.6, 0.01, M.concOut, { col: false, y0: 0.03 }); }
+    for (const px of [593, 650, 708, 766, 824, 882]) { G.box(X(px), Z(1730), 0.08, 5.6, 0.02, M.concOut, { col: false, y0: 0.03 }); G.box(X(px), Z(1850), 0.08, 5.6, 0.02, M.concOut, { col: false, y0: 0.03 }); }
     for (const [px, py, burnt] of [[623, 1730, 0], [679, 1730, 1], [796, 1730, 0], [852, 1730, 0], [679, 1850, 0], [796, 1850, 1]]) car(X(px), Z(py), burnt);
     for (let i = 0; i < 14; i++) pile(X(rr(80, 1080)), Z(rr(1540, 1880)), rr(0.4, 1.2), rr(0.2, 0.9), M.rockOut);
     for (let i = 0; i < 10; i++) puddle(X(rr(80, 1080)), Z(rr(1540, 1880)), rr(0.8, 2.0), true);
@@ -304,6 +304,10 @@
 
     G.mergeStatics();
     G.buildNav();
+    // Dónde cae la lluvia: exteriores y huecos del techo
+    { const { NC, OX, OZ, NW, NH } = G.nav, sky = (G.sky = new Uint8Array(NW * NH));
+      for (let j = 0; j < NH; j++) for (let i = 0; i < NW; i++) { const x = OX + (i + 0.5) * NC, z = OZ + (j + 0.5) * NC, r = G.roomAt(x, z), bx = G.toPX(x), by = G.toPY(z); if (r ? r.out : !(by > 470 && by < 1515 && bx > 55 && bx < 1108)) sky[j * NW + i] = 1; }
+      for (const m of G.moonSpots || []) for (let a = -1; a <= 1; a += 0.5) for (let b = -1; b <= 1; b += 0.5) { const k = G.cell(m.x + a, m.z + b); if (k >= 0) sky[k] = 1; } }
   };
 
   function ring(cx, cz, rx, rz, ix, iz, m, y) {
@@ -397,8 +401,8 @@
   function moonShaft(cx, cz, w, d) {
     for (let i = 0; i < 5; i++) G.box(cx + rr(-1, 1), cz + rr(-1, 1), rr(0.4, 1), rr(0.4, 1), 0.25, M.conc, { y0: 3.15, ry: rr(0, 3), rx: rr(-0.5, 0.5), col: false, ceil: true });
     const g = new THREE.PlaneGeometry(w * 0.9, d * 0.9); g.rotateX(-Math.PI / 2);
-    G.add(g, M.tileMoon, cx, 0.02, cz);
-    const sh = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.4, w * 0.55, 3.2, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0x6a7f96, transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true }));
+    G.add(g, M.tileMoon, cx, 0.03, cz);
+    const sh = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.4, w * 0.55, 3.2, 6, 1, true), G.fogMat(new THREE.MeshBasicMaterial({ color: 0x6a7f96, transparent: true, opacity: 0.07, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: true })));
     sh.position.set(cx, 1.6, cz); G.ceil.add(sh);
     { const px = cx + rr(-0.6, 0.6), pz = cz + rr(-0.6, 0.6), rad = rr(0.6, 1.1);
       if (R() < 0.7 && !nearDoor(px, pz, rad + 1.2)) pile(px, pz, rad, lowRubble(px, pz) ? 0.28 : rr(0.25, 0.7), M.concMoon); }
@@ -412,27 +416,35 @@
     rebar(cx, 2.6, cz, 4);
     if (!nearDoor(cx, cz, 2.2)) pile(cx, cz, 1.0, lowRubble(cx, cz) ? 0.28 : 0.8);
     const g = new THREE.PlaneGeometry(w * 0.9, d * 0.9); g.rotateX(-Math.PI / 2);
-    G.add(g, M.tileMoon, cx, 0.02, cz);
+    G.add(g, M.tileMoon, cx, 0.03, cz);
     G.moonSpots = G.moonSpots || []; G.moonSpots.push({ x: cx, z: cz });
   }
 
   function locker(x, z, face) { // face: 1 mira a +z, -1 mira a -z
     G.box(x, z, 0.62, 0.5, 2.0, M.locker);
     G.box(x, z + face * 0.26, 0.5, 0.02, 1.7, M.metal, { y0: 0.15, col: false });
-    G.inter.push({ type: 'locker', x, z: z + face * 0.6, lx: x, lz: z, face });
+    G.inter.push({ type: 'locker', x, z: z + face * 0.6, lx: x, lz: z, yaw: face > 0 ? Math.PI : 0 });
   }
+  // Casillero suelto (cambia de lugar en cada partida). fx, fz: hacia dónde mira la puerta
+  G.addLocker = function (x, z, fx, fz) {
+    const g = new THREE.Group(), a = new THREE.Mesh(G.boxGeo(0.62, 2.0, 0.5), M.locker), b = new THREE.Mesh(G.boxGeo(0.5, 1.7, 0.02), M.metal);
+    a.position.y = 1; b.position.set(0, 1, 0.26); a.castShadow = a.receiveShadow = b.receiveShadow = true; g.add(a, b);
+    g.position.set(x, 0, z); g.rotation.y = Math.atan2(fx, fz); G.scene.add(g);
+    const hx = fx ? 0.25 : 0.31, hz = fx ? 0.31 : 0.25;
+    G.inter.push({ type: 'locker', x: x + fx * 0.6, z: z + fz * 0.6, lx: x, lz: z, yaw: Math.atan2(-fx, -fz), mesh: g, col: G.addCol(x - hx, z - hz, x + hx, z + hz, 0, 2), rnd: true });
+  };
   function bed(x, z, rot) {
     G.box(x, z, 0.9, 2.0, 0.45, M.metal, { ry: rot });
     G.box(x, z, 0.85, 1.9, 0.14, M.rock, { y0: 0.45, ry: rot, col: false });
   }
   function bulb(x, z, intensity) {
     const g = new THREE.CylinderGeometry(0.01, 0.01, 0.8, 3); G.add(g, M.metal, x, 2.8, z);
-    const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), M.bulb.clone()); b.position.set(x, 2.38, z); G.scene.add(b);
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), G.fogMat(M.bulb.clone())); b.position.set(x, 2.38, z); G.scene.add(b);
     const L = new THREE.PointLight(0xffb070, intensity, 10, 2); L.position.set(x, 2.2, z); G.scene.add(L);
     G.lights.push({ L, b, base: intensity, ph: R() * 10 });
   }
   function docAt(id, x, y, z) {
-    const s = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.42), new THREE.MeshLambertMaterial({ map: G.T.paper, side: THREE.DoubleSide }));
+    const s = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.42), G.fogMat(new THREE.MeshLambertMaterial({ map: G.T.paper, side: THREE.DoubleSide })));
     s.rotation.x = -Math.PI / 2; s.rotation.z = rr(0, 6); s.position.set(x, y + 0.02, z); G.scene.add(s);
     G.inter.push({ type: 'doc', id, x, z, mesh: s });
   }
@@ -458,7 +470,45 @@
     G.box(x0 + dir * 0.05, zc, 0.12, zw, 1.0, M.rust, { col: false, y0: 0 }); // baranda
   }
 
+  // ---------- Rejas y puertas con llave ----------
+  // along: 'x' si la reja cruza a lo ancho en x (corta el paso norte-sur), 'z' si está en un muro vertical.
+  // w: ancho total del hueco en px. leaf: ancho de la hoja en metros (el resto son paneles fijos).
+  G.gateCols = [];
+  function lockGate(o) {
+    const x = X(o.px), z = Z(o.py), W = o.w / G.PXM, lw = Math.min(W, o.leaf || W), H = 2.35, alX = o.along === 'x';
+    const piece = (w, h, d, m, lx, y, solid) => { const b = new THREE.Mesh(alX ? G.boxGeo(w, h, d) : G.boxGeo(d, h, w), m); b.position.set(alX ? lx : 0, y, alX ? 0 : lx); b.castShadow = b.receiveShadow = true; return b; };
+    const bars = (len, put) => {
+      if (o.solid) { put(piece(len, H, 0.09, M.wood, len / 2, H / 2)); for (const y of [0.35, 1.2, 2.05]) put(piece(len, 0.12, 0.13, M.rust, len / 2, y)); return; }
+      const n = Math.max(2, Math.round(len / 0.24));
+      for (let i = 0; i <= n; i++) put(piece(0.055, H, 0.055, M.rust, (len * i) / n, H / 2));
+      for (const y of [0.12, 1.15, H - 0.05]) put(piece(len, 0.09, 0.08, M.rust, len / 2, y));
+    };
+    const side = (W - lw) / 2;
+    if (side > 0.05) for (const s0 of [-W / 2, W / 2 - side]) {
+      bars(side, (b) => { b.position.x += x + (alX ? s0 : 0); b.position.z += z + (alX ? 0 : s0); G.statics.push(b); });
+      const c = alX ? G.addCol(x + s0, z - 0.1, x + s0 + side, z + 0.1, 0, 3, 'see') : G.addCol(x - 0.1, z + s0, x + 0.1, z + s0 + side, 0, 3, 'see'); G.gateCols.push(c);
+    }
+    if (side > 0.05) G.box(x, z, alX ? W : 0.16, alX ? 0.16 : W, 0.8, M.rust, { y0: H, col: false });
+    const grp = new THREE.Group(); grp.position.set(x - (alX ? lw / 2 : 0), 0, z - (alX ? 0 : lw / 2)); G.scene.add(grp);
+    bars(lw, (b) => grp.add(b));
+    const lock = piece(0.2, 0.26, 0.2, M.metal, lw - 0.22, 1.15); grp.add(lock);
+    const col = alX ? G.addCol(x - lw / 2, z - 0.12, x + lw / 2, z + 0.12, 0, 3, o.solid ? null : 'see') : G.addCol(x - 0.12, z - lw / 2, x + 0.12, z + lw / 2, 0, 3, o.solid ? null : 'see');
+    G.gateCols.push(col);
+    G.inter.push({ type: 'door', id: o.id, x, z, px: o.px, py: o.py, mesh: grp, col, need: o.need, text: o.text, from: o.from, hinge: o.ang || 1.5, name: o.name });
+  }
+  const GATES = [
+    { id: 'izq', px: 418, py: 1320, w: 30, along: 'z', need: 'llave_izq', ang: -1.5, name: 'Reja del pasillo izquierdo', text: 'Reja del pasillo izquierdo. La llave anda cerca de la entrada: estacionamiento, patio frontal, vestíbulo o salón principal.' },
+    { id: 'der', px: 748, py: 1320, w: 30, along: 'z', need: 'llave_der', ang: 1.5, name: 'Reja del pasillo derecho', text: 'Reja del pasillo derecho. Su llave está en algún lugar del interior de la prisión.' },
+    { id: 'ctl', px: 368, py: 1350, w: 30, along: 'x', need: 'llave_ctl', solid: true, name: 'Puerta de Control y revisión', text: 'La puerta de Control y revisión está cerrada. La llave está en el interior de la prisión.' },
+    { id: 'vis', px: 845, py: 1350, w: 30, along: 'x', need: 'llave_vis', name: 'Reja de la Sala de visitas', text: 'La reja de la Sala de visitas está cerrada. La llave está en el interior de la prisión.' },
+    { id: 'dir', px: 198, py: 1320, w: 28, along: 'z', need: 'llave_dir', solid: true, name: 'Puerta de la Dirección', text: 'La Dirección está cerrada con llave. La llave está en el interior de la prisión.' },
+    { id: 'nso', px: 225, py: 1020, w: 54, along: 'x', leaf: 1.9, need: 'llave_nso', name: 'Reja norte–sur, pasillo izquierdo', text: 'Reja norte–sur del pasillo izquierdo. Necesita su propia llave.' },
+    { id: 'nse', px: 939, py: 1020, w: 52, along: 'x', leaf: 1.9, need: 'llave_nse', name: 'Reja norte–sur, pasillo derecho', text: 'Reja norte–sur del pasillo derecho. Necesita su propia llave.' },
+    { id: 'pat', px: 583, py: 1185, w: 40, along: 'x', from: 'n', name: 'Reja del patio interior', text: 'La reja del patio interior tiene un pasador puesto del otro lado.' },
+  ];
+
   function furnish() {
+    GATES.forEach(lockGate);
     // ===== Esclusa al patio: dos rejas con huecos =====
     for (const py of [520, 553]) {
       const xs = X(78), xe = X(292), n = Math.round((xe - xs) / 0.3), gap0 = py === 520 ? 5 : 40, gap1 = gap0 + 9;
@@ -596,7 +646,7 @@
     // ===== Control y revisión =====
     B(305, 1378, 312, 1412, 2.2, M.metal); B(365, 1378, 372, 1412, 2.2, M.metal); B(305, 1376, 372, 1382, 0.2, M.rust, { y0: 2.2, col: false });
     B(212, 1457, 394, 1477, 0.9, M.metal); B(270, 1455, 340, 1479, 0.5, M.dark, { y0: 0.9, col: false });
-    beam(X(368), Z(1350), 2.8, true); // viga caída en la puerta Control–Pasillo: solo arrastrándose
+    beam(X(331), Z(1295), 2.8, true); // viga caída en la puerta Casilleros–Pasillo: solo arrastrándose
     // ===== Sala de visitas =====
     B(758, 1444, 930, 1450, 1.0, M.conc);
     G.addCol(X(758), Z(1447) - 0.2, X(930), Z(1447) + 0.2, 0, 2.4, 'see');
@@ -618,7 +668,7 @@
     }
     for (const [px, py] of [[400, 607], [700, 607], [225, 900], [940, 1100], [225, 1260]]) drip(X(px), Z(py));
     G.add(new THREE.CylinderGeometry(0.12, 0.12, 7, 6), M.rust, X(640), 1.9, Z(607), { rz: Math.PI / 2 - 0.35 }); // tubería caída
-    G.box(X(225), Z(1000), 0.25, 4.5, 0.25, M.wood, { y0: 0.05, ry: 0.25, col: false });
+    G.box(X(225), Z(945), 0.25, 4.5, 0.25, M.wood, { y0: 0.05, ry: 0.25, col: false });
     bulb(X(580), Z(607), 0.6); bulb(X(225), Z(1000), 0.5); bulb(X(940), Z(1000), 0.5);
 
     // ===== Documentos =====

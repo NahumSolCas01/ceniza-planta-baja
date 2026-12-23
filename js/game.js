@@ -6,18 +6,19 @@
   const ISO_YAW = Math.PI / 4;
 
   // ---------- Historia ----------
-  G.INTRO = 'Te bajaron con cadenas por encima del muro, dentro de una jaula oxidada. La Penitenciaría Ceniza no responde desde hace once meses. Llevas una cámara, un cuchillo, un encendedor y tu diario. La linterna de servicio quedó en la Dirección. La orden es encontrar el acceso al sótano.';
+  G.INTRO = 'Te bajaron con cadenas por encima del muro, dentro de una jaula oxidada. La Penitenciaría Ceniza no responde desde hace once meses. Llevas una cámara, un cuchillo, un encendedor y tu diario. La linterna de servicio quedó en la Dirección. Hay rejas en cada pasillo y las llaves están regadas por todas partes. La orden es encontrar el acceso al sótano.';
   G.OBJ = [
     { t: 'Entra a la penitenciaría por el vestíbulo.', room: 'ves' },
-    { t: 'Busca la linterna de servicio en la Dirección.', room: 'dir' },
+    { t: 'Encuentra la llave de la reja del pasillo izquierdo: estacionamiento, patio frontal, vestíbulo o salón principal.', room: 'sal' },
+    { t: 'Entra al pasillo izquierdo. Busca la llave de la Dirección: ahí está la linterna de servicio.', room: 'dir' },
     { t: 'Encuentra la llave de la bóveda. La enfermería guardaba las llaves.', room: 'enf' },
     { t: 'Abre la bóveda de la Armamentística y toma la llave del sótano.', room: 'arm' },
     { t: 'Baja por las escaleras al sótano (ala oeste).', room: 'bajL' },
   ];
   G.DOCS = {
-    traslado: { t: 'Orden de traslado n.º 0417', b: 'Al operativo asignado:\nLa Penitenciaría Ceniza dejó de reportar hace once meses. Su misión es descender, documentar y recuperar el acceso al sótano.\nNo interactúe con los internos de uniforme rosa. No están enfermos: están esperando.\nEl director Vidal guardó la llave del sótano en la bóveda de la Armamentística; la llave de la bóveda quedó en la enfermería. En la Dirección hay una linterna de servicio.\n— Oficina de Traslados' },
+    traslado: { t: 'Orden de traslado n.º 0417', b: 'Al operativo asignado:\nLa Penitenciaría Ceniza dejó de reportar hace once meses. Su misión es descender, documentar y recuperar el acceso al sótano.\nNo interactúe con los internos de uniforme rosa. No están enfermos: están esperando.\nEl director Vidal guardó la llave del sótano en la bóveda de la Armamentística; la llave de la bóveda quedó en la enfermería. En la Dirección hay una linterna de servicio.\nCada pasillo tiene su reja y otra a la altura de las escaleras, que parte la prisión en norte y sur. Los guardias escondieron las llaves antes de irse.\n— Oficina de Traslados' },
     carta: { t: 'Carta sin enviar', b: 'Mijo:\nMe dicen que ya no te dejan recibir visitas, que el vidrio se rompió y nadie lo cambió. Me dicen que ahora todos visten de rosa y que sonríes mucho. Tú nunca sonreías.\nTe mando calcetines y una foto de la casa. Si puedes, contesta con tu letra, no con la de ellos.\n— Mamá' },
-    guardia: { t: 'Nota pegada en un casillero', b: 'Turno nocturno: si escuchas una campanita, no corras. Corren más cuando corres.\nLos rosados no ven bien en lo oscuro, pero ven la linterna a medio pasillo. Agáchate y apágala.\nLas heridas les cierran solas si los dejas en paz. Acábalos rápido o no los toques.\nCaben en todos lados menos debajo de las vigas caídas. Los casilleros todavía sirven.\n— R.' },
+    guardia: { t: 'Nota pegada en un casillero', b: 'Turno nocturno: si escuchas una campanita, no corras. Corren más cuando corres.\nLos rosados no ven bien en lo oscuro, pero ven la linterna a medio pasillo. Agáchate y apágala.\nLas heridas les cierran solas si los dejas en paz. Acábalos rápido o no los toques.\nCaben en todos lados menos debajo de las vigas caídas. Los casilleros todavía sirven, si no te ven entrar.\nOyen cada paso. Si corres, te oyen los de tres cuartos más allá.\n— R.' },
     raciones: { t: 'Registro de raciones', b: 'Día 3: comen la mitad.\nDía 9: no comen.\nDía 14: se sientan frente a los platos vacíos y escuchan.\nAlguien les cosió gorros con cascabeles. Nadie sabe quién.\nDía 20: la cocina ya no tiene gas.\nDía 21: ya no hay cocineros.' },
     doctor: { t: 'Bitácora de la enfermería', b: 'El director me dejó su llave y una orden: «Nadie baja».\nLos pacientes regresan del sótano con la cabeza más larga, como si algo los hubiera estirado desde adentro. No tienen fiebre. No duermen.\nDejé la llave de la bóveda sobre la cama del fondo.\nSi alguien lee esto: no confíe en el silencio de la campana.' },
     cinta: { t: 'Etiqueta de cinta, cámara 7', b: '03:12 movimiento en la esclusa.\n03:40 un interno arrastra a otro hacia el elevador sin energía.\n04:05 todos los internos miran a la cámara al mismo tiempo.\n04:06 la cinta se acaba. Nadie la cambió.' },
@@ -29,7 +30,7 @@
   let mdx = 0, mdy = 0, mouseIso = { x: 0, y: 0, t: -9 }, mbtn = {}, mbp = {}, wheel = 0;
   const canvas = $('view');
   addEventListener('keydown', (e) => {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') && e.code !== 'Escape') return;
+    if ((G.ui === 'diary' || G.ui === 'screen') && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); KP[e.code] = true; A.init(); return; }
     if (!e.repeat) KP[e.code] = true;
     K[e.code] = true;
     if (['Tab', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code) && G.state === 'play') e.preventDefault();
@@ -39,7 +40,7 @@
   addEventListener('keyup', (e) => { K[e.code] = false; });
   addEventListener('blur', () => { for (const k in K) K[k] = false; mbtn = {}; });
   canvas.addEventListener('mousedown', (e) => {
-    A.init();
+    A.init(); if (G.touch.on) return;
     mbtn[e.button] = true; mbp[e.button] = true;
     if (G.state === 'play' && !G.ui && G.view !== 'iso' && !document.pointerLockElement) {
       try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {}
@@ -67,24 +68,31 @@
     if (pad.b.some((x) => x) || pad.ax.some((v) => v)) { pad.used = G.time; pad.usedMs = performance.now(); A.init(); }
     G.padActive = pad.on && performance.now() - (pad.usedMs || -1e9) < 30000;
   }
+  // Al cerrar un menú, los botones que siguen apretados no cuentan para el juego: así B cierra el cuaderno sin agachar
+  function eatInput() { for (const k in KP) KP[k] = false; mbp = {}; pad.prev = pad.b.slice(); pad.eatB = !!pad.b[1]; pad.bHeld = 0; pad.bProne = false; G.touch.press = {}; }
   const pp = (i) => pad.b[i] && !pad.prev[i];
+  const T = G.touch;
   const KB = {
     jump: ['Space'], crouch: ['KeyC'], prone: ['KeyZ'], flash: ['KeyF'], lighter: ['KeyG'], cam: ['KeyQ'], nv: ['KeyN'], use: ['KeyE'],
     throw: ['KeyT'], heal: ['KeyH'], reload: ['KeyR'], map: ['KeyM'], inv: ['Tab', 'KeyI'], diary: ['KeyJ', 'Escape'], view: ['KeyV'],
   };
   const PB = { jump: 0, use: 2, inv: 3, flash: 4, lighter: 5, map: 8, diary: 9, view: 11, cam: 12, nv: 13, throw: 14 };
-  function act(a) { if (KB[a] && KB[a].some((k) => KP[k])) return true; return PB[a] != null && pp(PB[a]); }
+  function act(a) { if (G.touch.press[a] || (KB[a] && KB[a].some((k) => KP[k]))) return true; return PB[a] != null && pp(PB[a]); }
 
   // ---------- Estado ----------
   G.time = 0; G.state = 'title'; G.ui = null; G.view = 'fp'; G.enemies = []; G.projs = [];
-  G.F = { obj: 0, docs: new Set(), visited: new Set(), unlocked: new Set(), taken: new Set(), drops: [], kills: 0, seed: 1 };
+  G.F = { obj: 0, docs: new Set(), visited: new Set(), unlocked: new Set(), taken: new Set(), drops: [], kills: 0, seed: 1, diff: 0 };
+  // Dificultad: daño de tus armas, curación, daño del enemigo y segundos entre sus ataques. La vida del enemigo no cambia.
+  G.DIFF = [{ n: 'Fácil', w: 1, h: 1, e: 1, cd: 5 }, { n: 'Medio', w: 0.85, h: 0.85, e: 1.15, cd: 4 }, { n: 'Difícil', w: 0.7, h: 0.7, e: 1.3, cd: 3 }, { n: 'Insano', w: 0.55, h: 0.55, e: 1.45, cd: 2 }];
+  G.diff = () => G.DIFF[G.F.diff] || G.DIFF[0];
+  const num = (v) => String(Math.round(v * 10) / 10);
   G.armorTotal = () => { const a = G.P.armor; return a.casco + a.peto + a.pantalon + a.botas; };
   function newPlayer() {
     return {
       x: X(537), y: 0, z: Z(1838), vy: 0, yaw: 0, pitch: 0, face: 0, stance: 'stand', h: 1.8, eye: 1.65,
       hp: 100, adr: 0, boost: 0, armor: { casco: 1, peto: 1, pantalon: 1, botas: 1 }, wep: 'cuchillo', mag: { pistola: 0, escopeta: 0 },
       bat: 100, fbat: 2, flash: false, lighter: false, camOn: false, nv: false, hidden: null, hiddenSeen: new Set(), dead: false,
-      atkT: 0, atkAnim: 0, walkPh: 0, moveAmt: 0, stepD: 0, aiming: false, gunOut: false, ground: true,
+      atkT: 0, atkAnim: 0, walkPh: 0, moveAmt: 0, stepD: 0, aiming: false, gunOut: false, ground: true, noise: 0, noiseHold: 0,
     };
   }
   G.P = newPlayer();
@@ -109,8 +117,8 @@
   }
   function spawnItem(id, q, x, z, y, key) {
     const d = I[id];
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(id), color: 0xb0a090, fog: true }));
-    const k = 0.24; s.scale.set(d.w * k, d.h * k, 1);
+    const s = new THREE.Sprite(G.fogMat(new THREE.SpriteMaterial({ map: iconTex(id), color: 0xb0a090, fog: !id.startsWith('llave') })));
+    const k = id.startsWith('llave') ? 0.36 : 0.24; s.scale.set(d.w * k, d.h * k, 1);
     const baseY = (y || 0) + 0.12 + d.h * k * 0.5;
     s.position.set(x, baseY, z); G.scene.add(s);
     const it = { type: 'item', id, q, x, z, y: baseY, mesh: s, key, ph: Math.random() * 6 };
@@ -149,13 +157,77 @@
     }
     return null;
   }
+  function withDoorsOpen(fn) {
+    const cs = G.inter.filter((d) => d.type === 'door').map((d) => d.col), was = cs.map((c) => c.off);
+    cs.forEach((c) => (c.off = true)); G.buildNav(); fn(); cs.forEach((c, i) => (c.off = was[i])); G.buildNav();
+  }
+  const inVault = (x, z) => x > X(768) && x < X(856) && z > Z(1187) && z < Z(1268);
+
+  // ---------- Casilleros sueltos: 15 por partida, pegados a un muro y lejos uno del otro ----------
+  const N_LOCK = 15;
+  function placeLockers(seed) {
+    for (const l of G.inter) if (l.rnd) { G.scene.remove(l.mesh); l.mesh.children.forEach((m) => m.geometry.dispose()); G.removeCol(l.col); }
+    G.inter = G.inter.filter((l) => !l.rnd);
+    const R = G.rng(seed + 4242), done = [], cas = G.ROOMS.find((r) => r.id === 'cas');
+    const rooms = G.ROOMS.filter((r) => !/^(cas|elv|sub|baj)/.test(r.id));
+    const free = (x1, z1, x2, z2) => !G.near((x1 + x2) / 2, (z1 + z2) / 2, 1.2).some((c) => c.y1 > 0.1 && c.y0 < 1.9 && x1 < c.x2 && x2 > c.x1 && z1 < c.z2 && z2 > c.z1);
+    withDoorsOpen(() => {
+      reach = buildReach();
+      for (let t = 0, D = 20; t < 9000 && done.length < N_LOCK; t++) {
+        if (t % 700 === 699) D = Math.max(9, D - 1.5);
+        const r = rooms[(R() * rooms.length) | 0], s = (R() * 4) | 0, fx = [1, -1, 0, 0][s], fz = [0, 0, 1, -1][s], u = R();
+        const ex = fx ? (fx > 0 ? r.x1 : r.x2) : r.x1 + 1 + u * (r.x2 - r.x1 - 2), ez = fz ? (fz > 0 ? r.z1 : r.z2) : r.z1 + 1 + u * (r.z2 - r.z1 - 2);
+        if (![-0.4, 0, 0.4].every((k) => G.pointBlocked(ex + (fx ? 0 : k), 1, ez + (fz ? 0 : k)))) continue; // detrás tiene que haber muro
+        if (G.doorPts.some((d) => Math.hypot(d.x - ex, d.z - ez) < d.w / 2 + 1.1)) continue;
+        let x = 0, z = 0, ok = false;
+        for (let g = 0.36; g < 0.75 && !ok; g += 0.05) { x = ex + fx * g; z = ez + fz * g; const hx = fx ? 0.25 : 0.31, hz = fx ? 0.31 : 0.25; ok = free(x - hx, z - hz, x + hx, z + hz); }
+        if (!ok || inVault(x, z)) continue;
+        const px = x + fx * 0.95, pz = z + fz * 0.95;
+        if (!free(px - 0.5, pz - 0.5, px + 0.5, pz + 0.5) || !reach[G.cell(px, pz)]) continue;
+        if (x > cas.x1 - 7 && x < cas.x2 + 7 && z > cas.z1 - 7 && z < cas.z2 + 7) continue;
+        if (done.some((d) => Math.hypot(d.x - x, d.z - z) < D) || G.inter.some((o) => Math.hypot(o.x - x, o.z - z) < 1.3)) continue;
+        G.addLocker(x, z, fx, fz); done.push({ x, z, id: r.id });
+      }
+    });
+    G.lockerSpots = done;
+  }
+
+  // ---------- Llaves: lugar al azar, siempre con una ruta posible ----------
+  const START = ['est', 'pfr', 'ves', 'sal'];
+  const REGION = { est: 'S', pfr: 'S', ves: 'S', sal: 'S', ctl: 'S', vis: 'S', cas: 'I', bh: 'I', dir: 'D', bm: 'E', cctv: 'E', arm: 'E' };
+  for (const id of ['esc', 'aud', 'tal', 'lav', 'ofi', 'alm', 'gua', 'com', 'coc', 'enf', 'bib', 'pat', 'can', 'pes', 'pis']) REGION[id] = 'N';
+  const LINKS = [['S', 'I', 'llave_izq'], ['S', 'E', 'llave_der'], ['S', 'I', 'llave_ctl'], ['S', 'E', 'llave_vis'], ['I', 'D', 'llave_dir'], ['I', 'N', 'llave_nso'], ['E', 'N', 'llave_nse']];
+  const REST = Object.keys(REGION).filter((r) => !START.includes(r)), NORTH = REST.filter((r) => REGION[r] === 'N'), SOUTH = REST.filter((r) => REGION[r] !== 'N');
+  function solvable(at) {
+    const open = new Set(['S']); let grew = true;
+    while (grew) { grew = false; for (const [a, b, k] of LINKS) if (open.has(a) !== open.has(b) && open.has(REGION[at[k]])) { open.add(a); open.add(b); grew = true; } }
+    return open.size === 5; // S, I, D, E y N: se llega a todo, así que también a todas las llaves
+  }
+  G.keyPlan = function (seed) {
+    const R = G.rng(seed + 77), pick = (a) => a[(R() * a.length) | 0];
+    for (let t = 0; t < 3000; t++) {
+      const nw = R() < 0.5, at = { llave_izq: pick(START), llave_der: pick(REST), llave_ctl: pick(REST), llave_vis: pick(REST), llave_dir: pick(REST), llave_nso: pick(nw ? NORTH : SOUTH), llave_nse: pick(nw ? SOUTH : NORTH) };
+      if (at.llave_dir !== 'dir' && solvable(at)) return at;
+    }
+    return { llave_izq: 'ves', llave_der: 'bh', llave_ctl: 'com', llave_vis: 'arm', llave_dir: 'cas', llave_nso: 'cas', llave_nse: 'bib' };
+  };
+  function spawnKeys(seed, placed) {
+    const at = (G.keysAt = G.keyPlan(seed)), R = G.rng(seed + 99);
+    for (const id in at) {
+      const r = G.ROOMS.find((o) => o.id === at[id]); let s = null;
+      for (let i = 0; i < 30 && !s; i++) { const c = freeSpot(r, R, placed); if (c && !inVault(c.x, c.z)) s = c; }
+      if (!s) { s = { x: (r.x1 + r.x2) / 2, z: (r.z1 + r.z2) / 2 }; console.warn('Llave sin hueco libre', id, r.id); }
+      placed.push(s); const key = 'K' + id; if (!G.F.taken.has(key)) spawnItem(id, 1, s.x, s.z, 0.35, key);
+    }
+  }
   function spawnLoot(seed) {
     const R = G.rng(seed), placed = [];
-    { const doorCols = G.inter.filter((d) => d.type === 'door').map((d) => d.col), was = doorCols.map((c) => c.off);
-      doorCols.forEach((c) => (c.off = true)); G.buildNav(); reach = buildReach(); doorCols.forEach((c, i) => (c.off = was[i])); G.buildNav(); }
+    withDoorsOpen(() => { reach = buildReach(); });
     let n = 0;
     const fixed = [['linterna', 1, X(140), Z(1420), 0.8], ['llave_bov', 1, X(356), Z(878), 0.6], ['llave_sot', 1, X(794), Z(1247), 0.8], ['tinta', 1, X(585) + 1, Z(1495) + 0.2, 1.05], ['vendas', 1, X(515), Z(1790), 0], ['pila', 1, X(110), Z(857), 0.8]];
     for (const [id, q, x, z, y] of fixed) { const key = 'F' + n++; if (!G.F.taken.has(key)) spawnItem(id, q, x, z, y, key); placed.push({ x, z }); }
+    for (const l of G.inter) if (l.type === 'locker') placed.push({ x: l.x, z: l.z });
+    spawnKeys(seed, placed);
     for (const [id, q, rooms] of LOOT) {
       const key = 'L' + n++;
       const rid = rooms[(R() * rooms.length) | 0], r = G.ROOMS.find((o) => o.id === rid);
@@ -175,28 +247,34 @@
     G.enemies = [];
     for (const p of G.projs) G.scene.remove(p.mesh);
     G.projs = [];
-    for (const it of G.inter) if (it.type === 'door') { it.mesh.visible = true; it.col.off = false; }
+    for (const it of G.inter) if (it.type === 'door') setDoor(it, false, true);
   }
-  function startGame(save) {
+  // Abre o cierra una reja; las que tienen bisagra giran en vez de desaparecer
+  function setDoor(it, open, now) {
+    it.col.off = open; it.gone = open;
+    if (it.hinge) { it.ang = open ? it.hinge : 0; if (now) it.mesh.rotation.y = it.ang; } else it.mesh.visible = !open;
+  }
+  let nextId = 0;
+  function startGame(save, diff) {
     clearWorld();
     const F = G.F;
     if (save) {
       F.obj = save.f.obj; F.docs = new Set(save.f.docs); F.visited = new Set(save.f.visited); F.unlocked = new Set(save.f.unlocked);
-      F.taken = new Set(save.f.taken); F.drops = save.f.drops || []; F.kills = save.f.kills || 0; F.seed = save.f.seed;
+      F.taken = new Set(save.f.taken); F.drops = save.f.drops || []; F.kills = save.f.kills || 0; F.seed = save.f.seed; F.diff = save.f.diff || 0;
       G.P = Object.assign(newPlayer(), save.p, { hiddenSeen: new Set(), hidden: null, dead: false, vy: 0 });
       Inv.restore(save.inv); G.time = save.t || 0;
     } else {
-      F.obj = 0; F.docs = new Set(); F.visited = new Set(); F.unlocked = new Set(); F.taken = new Set(); F.drops = []; F.kills = 0; F.seed = (Math.random() * 1e9) | 0;
+      F.obj = 0; F.docs = new Set(); F.visited = new Set(); F.unlocked = new Set(); F.taken = new Set(); F.drops = []; F.kills = 0; F.seed = (Math.random() * 1e9) | 0; F.diff = diff || 0;
       G.P = newPlayer(); Inv.reset(); G.time = 0;
     }
-    for (const it of G.inter) if (it.type === 'door' && F.unlocked.has(it.id)) { it.mesh.visible = false; it.col.off = true; }
+    placeLockers(F.seed);
+    for (const it of G.inter) if (it.type === 'door' && F.unlocked.has(it.id)) setDoor(it, true, true);
     G.buildNav();
     spawnLoot(F.seed);
-    ENEMY_SPAWN.forEach(([x, z], i) => {
-      const e = new G.Prisoner(i, x, z);
-      if (save && save.en && save.en[i]) { const s = save.en[i]; e.x = s.x; e.z = s.z; e.hp = s.hp; e.dead = s.dead; e.face = s.face || 0; if (e.dead) { e.state = 'dead'; e.fall = 1; } }
-      G.enemies.push(e);
-    });
+    nextId = 0;
+    const list = save ? save.en : ENEMY_SPAWN.map(([x, z]) => ({ x, z }));
+    for (const s of list) { const e = new G.Prisoner(nextId++, s.x, s.z); if (s.hp) { e.hp = s.hp; e.face = s.face || 0; } G.enemies.push(e); }
+    G.weather.snap = true; eatInput();
     G.state = 'play'; G.ui = null; UI.open(null);
     G.lockHint = G.view !== 'iso' && !document.pointerLockElement;
     G.post.uniforms.fade.value = 0;
@@ -206,14 +284,14 @@
   function snapshot() {
     const P = G.P;
     return {
-      v: 2, t: G.time, when: Date.now(), room: (G.roomAt(P.x, P.z) || { name: 'Exterior' }).name, ink: Inv.count('tinta'),
+      v: 3, t: G.time, when: Date.now(), room: (G.roomAt(P.x, P.z) || { name: 'Exterior' }).name, ink: Inv.count('tinta'),
       p: { x: P.x, y: P.y, z: P.z, yaw: P.yaw, pitch: P.pitch, face: P.face, stance: P.stance, hp: P.hp, adr: P.adr, armor: Object.assign({}, P.armor), wep: P.wep, mag: Object.assign({}, P.mag), bat: P.bat, fbat: P.fbat, flash: P.flash, lighter: P.lighter },
-      inv: Inv.dump(), en: G.enemies.map((e) => ({ x: e.x, z: e.z, hp: e.hp, dead: e.dead, face: e.face })),
-      f: { obj: G.F.obj, docs: [...G.F.docs], visited: [...G.F.visited], unlocked: [...G.F.unlocked], taken: [...G.F.taken], drops: G.F.drops, kills: G.F.kills, seed: G.F.seed },
+      inv: Inv.dump(), en: G.enemies.filter((e) => !e.dead).map((e) => ({ x: e.x, z: e.z, hp: e.hp, face: e.face })),
+      f: { obj: G.F.obj, docs: [...G.F.docs], visited: [...G.F.visited], unlocked: [...G.F.unlocked], taken: [...G.F.taken], drops: G.F.drops, kills: G.F.kills, seed: G.F.seed, diff: G.F.diff },
     };
   }
   const mem = {};
-  G.readSlot = (i) => { let s = mem[i] || null; try { const t = localStorage.getItem('ceniza.slot' + i); if (t) s = JSON.parse(t); } catch (e) {} return s && s.v === 2 ? s : null; };
+  G.readSlot = (i) => { let s = mem[i] || null; try { const t = localStorage.getItem('ceniza.slot' + i); if (t) s = JSON.parse(t); } catch (e) {} return s && s.v === 3 ? s : null; };
   G.anyChasing = () => G.enemies.some((e) => !e.dead && e.state === 'chase');
   G.saveGame = function (slot) {
     if (G.state !== 'play') return 'No hay partida en curso.';
@@ -258,7 +336,7 @@
     const P = G.P;
     if (P.hp >= 100) { UI.log('Tu vida ya está completa.'); return; }
     if (!Inv.take(id, 1)) return;
-    const v = I[id].heal; P.hp = Math.min(100, P.hp + v); A.play('heal'); UI.log(I[id].n + ': +' + v + ' de vida.');
+    const v = I[id].heal * G.diff().h; P.hp = Math.min(100, P.hp + v); A.play('heal'); UI.log(I[id].n + ': +' + num(v) + ' de vida.');
   }
   function quickHeal() {
     const P = G.P, miss = 100 - P.hp;
@@ -290,14 +368,14 @@
     if (r.armor) P.armor[r.armor[0]] = r.armor[1];
     A.play('craft'); UI.log('Fabricado: ' + r.n);
   };
-  // Linterna: 4 barras, 5 minutos por barra. Se recarga solo con 2 pilas (cada pila = 2 barras).
-  const BAR_SECS = 300;
+  // Linterna: 4 barras, 3 minutos por barra. Se recarga solo con 2 pilas (cada pila = 2 barras) y la misma recarga llena la cámara.
+  const BAR_SECS = 180, NV_SECS = 420; // visión nocturna: 7 minutos
   function rechargeFlash() {
     const P = G.P, n = Inv.count('pila');
     if (!Inv.has('linterna')) { UI.log('Aún no tienes linterna.'); return false; }
-    if (P.fbat >= 3.99) { UI.log('La linterna ya está llena (4/4).'); return false; }
+    if (P.fbat >= 3.99 && P.bat >= 99) { UI.log('La linterna (4/4) y la cámara (100%) ya están llenas.'); return false; }
     if (n < 2) { UI.log('Necesitas 2 pilas para recargar la linterna (tienes ' + n + ').'); return false; }
-    Inv.take('pila', 2); P.fbat = 4; A.play('reload'); UI.log('Linterna recargada: 4/4 barras.'); return true;
+    Inv.take('pila', 2); P.fbat = 4; P.bat = 100; A.play('reload'); UI.log('Recargas la linterna (4/4) y la cámara (100%).'); return true;
   }
   G.rechargeFlash = rechargeFlash;
   function toggleFlash() {
@@ -324,7 +402,7 @@
   };
   const ray = new THREE.Ray(), v3 = new THREE.Vector3(), box3 = new THREE.Box3(), sph = new THREE.Sphere();
   function pickTarget(w, aimHead) {
-    const P = G.P, def = WEP[w], alive = G.enemies.filter((e) => !e.dead);
+    const P = G.P, def = WEP[w], alive = G.enemies.filter((e) => !e.dead && (def.gun || !G.gateBetween(P.x, P.z, e.x, e.z)));
     let best = null;
     if (G.view === 'iso') {
       const fx = -Math.sin(P.face), fz = -Math.cos(P.face), cone = def.gun ? 0.97 : 0.7;
@@ -358,17 +436,17 @@
     if (P.atkT > 0 || P.hidden) return;
     if (def.gun) {
       if (P.mag[w] <= 0) { A.play('click'); P.atkT = 0.3; if (Inv.has(def.gun)) reload(); else UI.log('Sin munición.'); return; }
-      P.mag[w]--; A.play(w === 'pistola' ? 'shot' : 'shotgun'); noise(P.x, P.z, 32); G.muzzle = 0.06;
+      P.mag[w]--; A.play(w === 'pistola' ? 'shot' : 'shotgun'); noise(P.x, P.z, 32, true); G.muzzle = 0.06;
     } else A.play('swing');
     P.atkT = def.cd; P.atkAnim = 1;
     const t = pickTarget(w, G.view === 'iso' ? P.aiming : false);
     if (t) {
-      let dmg = t.head ? def.head : def.body;
+      let dmg = (t.head ? def.head : def.body) * G.diff().w;
       if (!def.gun && P.boost > 0) dmg *= 2;
       t.e.damage(dmg, t.head, P);
       if (!def.gun) A.play(w === 'cuchillo' ? 'slash' : 'punch', t.e.x, t.e.z);
-      UI.log((t.head ? '¡A la cabeza! ' : '') + '−' + dmg);
-      if (!def.gun) noise(P.x, P.z, 6);
+      UI.log((t.head ? '¡A la cabeza! ' : '') + '−' + num(dmg));
+      if (!def.gun) noise(P.x, P.z, 6, true);
     }
   }
   function reload() {
@@ -376,7 +454,27 @@
     const need = def.mag - P.mag[P.wep], have = Inv.count(def.gun); if (need <= 0) return; if (!have) { UI.log('Sin munición.'); return; }
     const k = Math.min(need, have); Inv.take(def.gun, k); P.mag[P.wep] += k; P.atkT = 1.0; A.play('reload');
   }
-  G.onKill = function () { G.F.kills++; UI.log('El prisionero cae.'); };
+  // Cada muerte trae reemplazos: 1 en los primeros 5 minutos, 2 en los siguientes 5, y así
+  const MAX_ALIVE = 40; // tope para que el juego no se trabe
+  G.onKill = function (e) {
+    G.F.kills++; e.deadT = 60; UI.log('El prisionero cae.');
+    const n = 1 + Math.floor(G.time / 300), alive = G.enemies.filter((o) => !o.dead).length;
+    for (let i = 0; i < Math.min(n, MAX_ALIVE - alive); i++) respawn(e);
+  };
+  const touching = (a, b) => a.px[0] <= b.px[2] + 6 && a.px[2] >= b.px[0] - 6 && a.px[1] <= b.px[3] + 6 && a.px[3] >= b.px[1] - 6;
+  function respawn(e) {
+    // Fuera del cuarto donde cayó, del cuarto del jugador y de los que colindan con ellos
+    const P = G.P, near = [G.roomAt(e.x, e.z), G.roomAt(P.x, P.z)].filter(Boolean);
+    const ok = G.ROOMS.filter((r) => !/^(elv|sub|baj)/.test(r.id) && !near.some((q) => touching(q, r)));
+    let best = null;
+    for (let t = 0; t < 60 && ok.length; t++) {
+      const s = freeSpot(ok[(Math.random() * ok.length) | 0], Math.random, []); if (!s || inVault(s.x, s.z)) continue;
+      const d = Math.hypot(s.x - P.x, s.z - P.z); if (d > 22) { best = s; break; } if (!best || d > best.d) best = { x: s.x, z: s.z, d };
+    }
+    if (!best) return;
+    const m = new G.Prisoner(nextId++, best.x, best.z); G.enemies.push(m); return m;
+  }
+  G.respawn = respawn;
   G.hurtPlayer = function (base, src) {
     const P = G.P; if (P.dead) return;
     const d = Math.ceil(base / Math.max(1, G.armorTotal()));
@@ -385,7 +483,17 @@
     if (P.hidden) exitLocker(true);
     if (P.hp <= 0) die();
   };
-  function noise(x, z, r) { for (const e of G.enemies) if (!e.dead && e.state !== 'chase' && Math.hypot(e.x - x, e.z - z) < r) e.alert(x, z, false); }
+  // r: radio en el que se oye bien. Hasta 2.4 veces ese radio se oye a medias. own: lo hizo el jugador (mueve la barra)
+  function noise(x, z, r, own) {
+    if (own) { const P = G.P, v = Math.min(100, 100 * Math.pow(r / 32, 0.6)); if (v >= P.noise) { P.noise = v; P.noiseHold = 0.45; } }
+    for (const e of G.enemies) if (!e.dead) { const d = Math.hypot(e.x - x, e.z - z); if (d < r) e.hear(x, z, true); else if (d < r * 2.4) e.hear(x, z, false); }
+  }
+  // ¿Hay una reja cerrada entre dos puntos? (se ve a través, pero no se golpea a través)
+  G.gateBetween = function (ax, az, bx, bz) {
+    const n = Math.max(2, Math.ceil(Math.hypot(bx - ax, bz - az) / 0.08));
+    for (const c of G.gateCols) if (!c.off) for (let i = 0; i <= n; i++) { const x = ax + ((bx - ax) * i) / n, z = az + ((bz - az) * i) / n; if (x > c.x1 && x < c.x2 && z > c.z1 && z < c.z2) return true; }
+    return false;
+  };
   G.noise = noise;
   function die() {
     const P = G.P; P.dead = true; G.state = 'dead';
@@ -416,7 +524,7 @@
       const nx = m.position.x + p.v.x * dt, ny = m.position.y + p.v.y * dt, nz = m.position.z + p.v.z * dt;
       m.rotation.x += dt * 9; m.rotation.z += dt * 6;
       let hit = ny <= 0.05 || G.pointBlocked(nx, ny, nz) || p.life <= 0;
-      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - nx, e.z - nz) < 0.5 && ny < 2) { hit = true; e.damage(5, ny > 1.6, G.P); }
+      for (const e of G.enemies) if (!e.dead && Math.hypot(e.x - nx, e.z - nz) < 0.5 && ny < 2) { hit = true; e.damage(5 * G.diff().w, ny > 1.6, G.P); }
       if (!hit) { m.position.set(nx, ny, nz); continue; }
       const x = m.position.x, z = m.position.z;
       G.scene.remove(m); G.projs.splice(i, 1);
@@ -442,11 +550,13 @@
     }
     return best;
   }
+  const doorSide = (it) => (it.from === 'n' ? G.P.z < it.z : true);
   function promptFor(it) {
-    const key = pad.on && G.time - pad.used < 5 ? '[X]' : '[E]';
+    const key = T.on ? '[USAR]' : pad.on && G.time - pad.used < 5 ? '[X]' : '[E]';
     if (it.type === 'item') return key + ' Recoger ' + I[it.id].n + (it.q > 1 ? ' ×' + it.q : '');
     if (it.type === 'locker') return key + ' Esconderse en el casillero';
     if (it.type === 'doc') return key + ' Leer documento';
+    if (it.type === 'door' && it.from) return key + (doorSide(it) ? ' Quitar el pasador' : ' Revisar la reja');
     if (it.type === 'door') return key + (Inv.has(it.need) ? ' Abrir con ' + I[it.need].n : ' Revisar la puerta');
     return key + ' Revisar';
   }
@@ -462,17 +572,18 @@
       if (it.key) G.F.taken.add(it.key);
       if (it.drop) G.F.drops = G.F.drops.filter((d) => d !== it.drop);
       G.inter = G.inter.filter((o) => o !== it);
-      if (it.id === 'linterna') { advance(2); P.flash = true; UI.log('Linterna: ' + Math.ceil(P.fbat) + '/4 barras. [F] o LB para apagarla.'); }
-      if (it.id === 'llave_bov') advance(3);
-      if (it.id === 'llave_sot') advance(4);
+      if (it.id === 'llave_izq') advance(2);
+      if (it.id === 'linterna') { advance(3); P.flash = true; UI.log('Linterna: ' + Math.ceil(P.fbat) + '/4 barras. [F] o LB para apagarla.'); }
+      if (it.id === 'llave_bov') advance(4);
+      if (it.id === 'llave_sot') advance(5);
       if (I[it.id].wep && P.wep === 'puno') P.wep = I[it.id].wep;
     } else if (it.type === 'locker') enterLocker(it);
     else if (it.type === 'doc') { G.F.docs.add(it.id); UI.readDoc(it.id); }
     else if (it.type === 'door') {
-      if (Inv.has(it.need)) {
-        Inv.take(it.need, 1); it.mesh.visible = false; it.col.off = true; G.F.unlocked.add(it.id); G.buildNav(); A.play('unlock');
+      if (it.from ? doorSide(it) : Inv.has(it.need)) {
+        if (it.need) Inv.take(it.need, 1); setDoor(it, true); G.F.unlocked.add(it.id); G.buildNav(); A.play('unlock');
         if (it.id === 'sot') { endGame(); return; }
-        UI.log('La puerta cede.'); it.gone = true;
+        A.play('gate', it.x, it.z); noise(P.x, P.z, 9, true); UI.log((it.name || 'La puerta') + ': abierta.');
       } else { UI.log(it.text); A.play('locked'); }
     } else if (it.type === 'msg') UI.log(it.text);
   }
@@ -482,9 +593,12 @@
   function enterLocker(l) {
     const P = G.P;
     P.hidden = l; P.flash = false; P.lighter = false; P.stance = 'stand'; P.h = 1.8;
-    P.hiddenSeen = new Set(G.enemies.filter((e) => !e.dead && e.state === 'chase' && G.los(e.x, e.z, P.x, P.z) && Math.hypot(e.x - P.x, e.z - P.z) < 9).map((e) => e.id));
-    P.lockYaw = l.face > 0 ? Math.PI : 0; P.yaw = P.lockYaw; P.pitch = 0;
-    P.x = l.lx; P.z = l.lz; A.play('locker'); UI.log('Te escondes. [E] para salir.');
+    // Quien te persigue de cerca y te ve entrar, te saca. A los demás les sacaste ventaja: revisan o se rinden
+    const chasers = G.enemies.filter((e) => !e.dead && e.state === 'chase');
+    P.hiddenSeen = new Set(chasers.filter((e) => Math.hypot(e.x - P.x, e.z - P.z) < 7.5 && G.los(e.x, e.z, P.x, P.z)).map((e) => e.id));
+    for (const e of chasers) if (!P.hiddenSeen.has(e.id)) e.loseTo(l);
+    P.lockYaw = l.yaw; P.yaw = P.lockYaw; P.pitch = 0;
+    P.x = l.lx; P.z = l.lz; A.play('locker'); UI.log(P.hiddenSeen.size ? 'Te vieron entrar. ¡Sal de ahí!' : 'Te escondes.');
   }
   function exitLocker(forced) {
     const P = G.P, l = P.hidden; if (!l) return;
@@ -500,7 +614,7 @@
   function showEnd() {
     const m = Math.floor(G.time / 60), s = Math.floor(G.time % 60);
     UI.screen(`<div class="scr"><h1>La reja cede</h1><p>Debajo, la escalera respira. Bajas.</p><p><b>Fin de la planta baja.</b> Sótano 1: próximamente.</p>
-      <p class="dim">Tiempo ${m} min ${s} s · documentos ${G.F.docs.size}/${Object.keys(G.DOCS).length} · prisioneros abatidos ${G.F.kills} · armadura ${G.armorTotal()}/10</p>
+      <p class="dim">Tiempo ${m} min ${s} s · documentos ${G.F.docs.size}/${Object.keys(G.DOCS).length} · prisioneros abatidos ${G.F.kills} · dificultad ${G.diff().n} · armadura ${G.armorTotal()}/10</p>
       <div class="col"><button data-new="1">Jugar de nuevo</button><button data-title="1">Menú principal</button></div></div>`);
   }
 
@@ -513,7 +627,7 @@
   }
   function updatePlayer(dt) {
     const P = G.P;
-    const lookX = pad.ax[2], lookY = pad.ax[3];
+    const lookX = pad.ax[2] + T.rx, lookY = pad.ax[3] + T.ry;
     if (P.hidden) {
       const s = 0.0022 * G.S.sens;
       P.yaw = P.lockYaw + G.clamp(P.yaw - P.lockYaw - mdx * s - lookX * 1.5 * dt, -0.6, 0.6);
@@ -535,15 +649,16 @@
     // Postura
     if (act('crouch')) tryStance(P.stance === 'crouch' ? 'stand' : 'crouch');
     if (act('prone')) tryStance(P.stance === 'prone' ? 'crouch' : 'prone');
-    if (pad.b[1]) { pad.bHeld += dt; if (pad.bHeld > 0.35 && !pad.bProne) { pad.bProne = true; tryStance(P.stance === 'prone' ? 'crouch' : 'prone'); } }
+    if (pad.eatB) { if (!pad.b[1]) pad.eatB = false; pad.bHeld = 0; }
+    else if (pad.b[1]) { pad.bHeld += dt; if (pad.bHeld > 0.35 && !pad.bProne) { pad.bProne = true; tryStance(P.stance === 'prone' ? 'crouch' : 'prone'); } }
     else { if (pad.prev[1] && !pad.bProne) tryStance(P.stance === 'crouch' ? 'stand' : 'crouch'); pad.bHeld = 0; pad.bProne = false; }
     const onGround = P.y <= G.groundAt(P.x, P.z, P.y, 0.3) + 0.02 && P.vy <= 0;
     if (act('jump')) { if (P.stance !== 'stand') tryStance(P.stance === 'prone' ? 'crouch' : 'stand'); else if (onGround) { P.vy = 5.6; A.play('jump'); } }
     // Movimiento
-    let mx = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + pad.ax[0], mz = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) - pad.ax[1];
+    let mx = (K.KeyD ? 1 : 0) - (K.KeyA ? 1 : 0) + pad.ax[0] + T.mx, mz = (K.KeyW ? 1 : 0) - (K.KeyS ? 1 : 0) - pad.ax[1] - T.my;
     const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     if (pp(10)) pad.runT = !pad.runT; if (ml < 0.2) pad.runT = false;
-    const run = (K.ShiftLeft || K.ShiftRight || pad.runT) && P.stance === 'stand' && mz > 0.1;
+    const run = (K.ShiftLeft || K.ShiftRight || pad.runT || T.run) && P.stance === 'stand' && mz > 0.1;
     P.run = run;
     let spd = P.stance === 'prone' ? 0.75 : P.stance === 'crouch' ? 1.5 : run ? 4.6 : 2.6;
     if (P.boost > 0) spd *= 1.25; if (P.aiming) spd *= 0.6; if (P.y > 0.05 && P.vy !== 0) spd *= 0.9;
@@ -569,7 +684,7 @@
     const gr = G.groundAt(P.x, P.z, P.y, 0.3);
     if (P.y > gr + 0.01 || P.vy > 0) {
       P.vy -= 15 * dt; P.y += P.vy * dt;
-      if (P.y <= gr) { if (P.vy < -4) { A.play('land'); noise(P.x, P.z, 7); } P.y = gr; P.vy = 0; }
+      if (P.y <= gr) { if (P.vy < -4) { A.play('land'); noise(P.x, P.z, 7, true); } P.y = gr; P.vy = 0; }
     } else { P.y += (gr - P.y) * Math.min(1, dt * 15); P.vy = 0; }
     const th = { stand: 1.8, crouch: 1.15, prone: 0.5 }[P.stance];
     P.h += (th - P.h) * Math.min(1, dt * 10); P.eye = P.stance === 'prone' ? 0.38 : P.h * 0.91;
@@ -581,8 +696,8 @@
     if (P.stepD > stepLen && onGround) {
       P.stepD = 0;
       const room = G.roomAt(P.x, P.z), out = room && room.out;
-      if (P.stance === 'stand') { A.play(out ? 'stepOut' : 'step'); noise(P.x, P.z, run ? 11 : 4.5); }
-      else { A.play('stepSoft'); noise(P.x, P.z, P.stance === 'crouch' ? 1.6 : 1); }
+      if (P.stance === 'stand') { A.play(out ? 'stepOut' : 'step'); noise(P.x, P.z, run ? 11 : 4.5, true); }
+      else { A.play('stepSoft'); noise(P.x, P.z, P.stance === 'crouch' ? 1.6 : 1, true); }
     }
     // Límites del mapa
     const Bd = G.BOUNDS; P.x = G.clamp(P.x, Bd.x1, Bd.x2); P.z = G.clamp(P.z, Bd.z1, Bd.z2);
@@ -598,7 +713,6 @@
     if (P.camOn && wheelZoom > 0) fov /= 1 + wheelZoom;
     if (G.view === 'iso') {
       cam.fov = 38; cam.position.set(P.x + 12, 17, P.z + 12); cam.lookAt(P.x, 0.6, P.z);
-      G.scene.fog.near = 20 * G.S.fog; G.scene.fog.far = 48 * G.S.fog;
     } else {
       cam.fov = fov;
       fwd.set(-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch));
@@ -614,7 +728,6 @@
         cam.position.set(tx - fwd.x * d, Math.max(0.2, ty - fwd.y * d), tz - fwd.z * d);
       }
       cam.rotation.set(P.pitch, P.yaw, 0, 'YXZ');
-      G.scene.fog.near = 3 * G.S.fog; G.scene.fog.far = 30 * G.S.fog;
     }
     cam.updateProjectionMatrix();
     A.listener.x = P.x; A.listener.z = P.z; A.listener.yaw = G.view === 'iso' ? ISO_YAW : P.yaw;
@@ -640,10 +753,10 @@
     lighter.intensity = li ? 1.25 + Math.sin(G.time * 23) * 0.15 + Math.sin(G.time * 7.3) * 0.1 : 0;
     lighter.position.set(P.x - Math.sin(P.face) * 0.4 - Math.cos(P.face) * 0.2, P.y + Math.max(0.3, P.eye - 0.3), P.z - Math.cos(P.face) * 0.4 + Math.sin(P.face) * 0.2);
     // Cámara y visión nocturna
-    if (P.camOn) { P.bat = Math.max(0, P.bat - dt * (P.nv ? 0.75 : 0.08)); if (P.bat <= 0 && P.nv) { P.nv = false; UI.log('Batería agotada. Busca baterías.'); } }
-    nvLight.intensity = P.nv ? 0.55 : 0;
-    amb.intensity = G.view === 'iso' ? 0.85 : 0.5;
-    if (G.view === 'iso') { fill.intensity = 1.1; fill.distance = 10; fill.position.set(P.x, P.y + 3, P.z); }
+    if (P.camOn) { P.bat = Math.max(0, P.bat - (P.nv ? (dt * 100) / NV_SECS : 0)); if (P.bat <= 0 && P.nv) { P.nv = false; UI.log('Batería de la cámara agotada. Recarga la linterna con 2 pilas o usa una batería.'); } }
+    nvLight.intensity = P.nv ? 0.5 : 0;
+    amb.intensity = (G.view === 'iso' ? 0.85 : 0.5) + G.weather.L * (0.15 + G.weather.out * 0.9);
+    if (G.view === 'iso') { fill.intensity = P.nv ? 0.35 : 1.1; fill.distance = 10; fill.position.set(P.x, P.y + 3, P.z); }
     else if (G.view === 'tp' && !P.hidden) { fill.intensity = 1.0; fill.distance = 5; fill.position.copy(G.cam.position); }
     else fill.intensity = 0;
     G.post.uniforms.nv.value = P.nv ? 1 : 0; G.post.uniforms.camOn.value = P.camOn ? 1 : 0;
@@ -681,7 +794,7 @@
   }
 
   // ---------- Goteras ----------
-  const dropMat = new THREE.MeshBasicMaterial({ color: 0x8fa0b0, fog: true });
+  const dropMat = G.fogMat(new THREE.MeshBasicMaterial({ color: 0x8fa0b0, fog: true }));
   function updateDrips(dt) {
     if (G.state !== 'play' && G.state !== 'title') return;
     const P = G.state === 'title' ? { x: G.cam.position.x, z: G.cam.position.z } : G.P;
@@ -714,24 +827,28 @@
     }
     if (G.state === 'title') { G.time += dt; titleCam(dt); }
     G.updateParticles(dt);
+    if (G.state === 'play' && !G.ui) G.updateWeather(dt, G.P.x, G.P.z, 'play'); else if (G.state !== 'play') { const c = G.cam.position; if (G.state === 'dead') G.updateWeather(dt, G.P.x, G.P.z, 'play'); else G.updateWeather(dt, c.x, c.z, 'title'); }
+    for (const it of G.inter) if (it.hinge && it.mesh.rotation.y !== it.ang) { const d = (it.ang || 0) - it.mesh.rotation.y; it.mesh.rotation.y += Math.sign(d) * Math.min(Math.abs(d), dt * 1.5); }
     updateDrips(dt);
     G.dmgFlash = Math.max(0, G.dmgFlash - dt * 1.6);
     G.post.uniforms.dmg.value = Math.max(G.dmgFlash, G.P.hp < 30 && G.state === 'play' ? 0.35 + Math.sin(G.time * 4) * 0.1 : 0);
     G.post.uniforms.boost.value = G.P.boost > 0 ? 0.6 + Math.sin(G.time * 8) * 0.2 : 0;
     G.post.uniforms.t.value = G.time;
     if (Math.floor(G.time * 12) !== Math.floor((G.time - dt) * 12)) G.updateScreens();
-    for (const it of G.inter) if (it.type === 'item' && it.mesh) { it.mesh.position.y = it.y + Math.sin(G.time * 2 + it.ph) * 0.03; it.mesh.material.color.setScalar(0.55 + Math.max(0, Math.sin(G.time * 3 + it.ph)) * 0.35); }
+    for (const it of G.inter) if (it.type === 'item' && it.mesh) { it.mesh.position.y = it.y + Math.sin(G.time * 2 + it.ph) * 0.03; it.mesh.material.color.setScalar(0.55 + Math.max(0, Math.sin(G.time * 3 + it.ph)) * 0.35); if (it.id.startsWith('llave')) it.mesh.material.color.setScalar(1.05 + Math.sin(G.time * 5) * 0.35); }
     if (muzzleL) { G.muzzle -= dt; muzzleL.intensity = G.muzzle > 0 ? 3 : 0; muzzleL.position.copy(G.cam.position); }
     if (G.state === 'play') UI.hud(dt);
     UI.padHint(G.padActive && G.ui === 'diary');
     if (G.ui === 'diary' && UI.tab === 0 && Math.floor(G.time * 4) !== Math.floor((G.time - dt) * 4)) UI.drawMap();
     G.render();
-    for (const k in KP) KP[k] = false;
+    for (const k in KP) KP[k] = false; T.press = {};
+    if (G.updateTouch) G.updateTouch();
     mdx = mdy = 0; mbp = {}; wheel = 0;
   }
   function tick(dt) {
     const P = G.P;
-    P.aiming = !!(mbtn[2] || (pad.b[6]));
+    P.aiming = !!(mbtn[2] || pad.b[6] || T.aim);
+    mdx += T.dx; mdy += T.dy; T.dx = T.dy = 0;
     updatePlayer(dt);
     // Acciones
     if (act('flash')) toggleFlash();
@@ -740,22 +857,24 @@
     if (act('nv')) toggleNv();
     if (act('view')) G.setView(G.view === 'fp' ? 'tp' : G.view === 'tp' ? 'iso' : 'fp');
     if (act('throw') && !P.hidden) throwItem();
-    if (KP.KeyH) quickHeal();
-    if (KP.KeyR) reload();
+    if (KP.KeyH || T.press.heal) quickHeal();
+    if (KP.KeyR || T.press.reload) reload();
     for (const [k, w] of [['Digit1', 'puno'], ['Digit2', 'cuchillo'], ['Digit3', 'pistola'], ['Digit4', 'escopeta']]) if (KP[k]) setWep(w);
     if (wheel && !P.camOn) cycleWep(wheel > 0 ? 1 : -1);
     if (P.camOn && wheel) wheelZoom = G.clamp(wheelZoom - wheel * 0.25, 0, 1.5);
     if (!P.camOn) wheelZoom = 0;
-    if (pp(15)) cycleWep(1);
-    if (mbp[0] || pp(7)) attack();
-    if (mbtn[0] && WEP[P.wep].gun === undefined && P.atkT <= 0 && !mbp[0]) { /* sin autoataque */ }
+    if (pp(15) || T.press.wep) cycleWep(1);
+    if (mbp[0] || pp(7) || T.press.attack) attack();
     P.atkT = Math.max(0, P.atkT - dt); P.atkAnim = Math.max(0, P.atkAnim - dt * 3);
     // Interacción
     focus = P.hidden ? null : findInteract();
-    UI.prompt(P.hidden ? (pad.on && G.time - pad.used < 5 ? '[X]' : '[E]') + ' Salir del casillero' : focus ? promptFor(focus) : '');
+    UI.prompt(P.hidden ? (T.on ? '[USAR]' : pad.on && G.time - pad.used < 5 ? '[X]' : '[E]') + ' Salir del casillero' : focus ? promptFor(focus) : '');
     if (!P.hidden && act('use')) { if (focus) interact(focus); else if (pad.b[2] && WEP[P.wep].gun) reload(); }
     // Enemigos
-    for (const e of G.enemies) e.update(dt);
+    for (const e of [...G.enemies]) e.update(dt);
+    for (const e of G.enemies) if (e.dead && (e.deadT -= dt) <= 0) { G.scene.remove(e.m.root); e.m.root.traverse((o) => o.geometry && o.geometry.dispose()); e.out = true; }
+    if (G.enemies.some((e) => e.out)) G.enemies = G.enemies.filter((e) => !e.out);
+    if (P.noiseHold > 0) P.noiseHold -= dt; else P.noise = Math.max(0, P.noise - dt * 70);
     updateProjs(dt);
     // Adrenalina
     const chasers = G.enemies.filter((e) => !e.dead && e.state === 'chase' && Math.hypot(e.x - P.x, e.z - P.z) < 9).length;
@@ -773,21 +892,19 @@
     A.update(dt, chasers > 0, P.hp);
   }
   function handleGlobalInput() {
-    if (G.state === 'title' || G.state === 'end' || G.state === 'dead') {
-      if (G.ui === 'screen' && pad.on) padMenu();
-      return;
-    }
-    if (G.state !== 'play') return;
+    if (G.state !== 'play') { if (G.ui === 'screen') { if (pad.on) padMenu(); keyMenu(); } return; }
     if (G.ui) {
-      if (KP.Escape || pp(1) || (G.ui === 'inv' && (KP.Tab || KP.KeyI || pp(3))) || (G.ui === 'diary' && (KP.KeyJ || pp(9))) || (G.ui === 'doc' && (KP.KeyE || pp(2)))) { UI.close(); return; }
-      if (G.ui === 'diary' && KP.KeyM) { UI.close(); return; }
+      // Mientras se edita un ajuste, B o Esc solo terminan la edición
+      if (UI.edit && (KP.Escape || pp(1))) { UI.endEdit(); eatInput(); return; }
+      if (KP.Escape || pp(1) || (G.ui === 'inv' && (KP.Tab || KP.KeyI || pp(3))) || (G.ui === 'diary' && (KP.KeyJ || KP.KeyM || pp(9))) || (G.ui === 'doc' && (KP.KeyE || pp(2) || pp(0)))) { UI.close(); eatInput(); return; }
       if (G.ui === 'inv') {
         if (KP.KeyR) UI.rotateDrag();
         if (KP.ArrowUp || KP.KeyW) UI.invNav('up'); if (KP.ArrowDown || KP.KeyS) UI.invNav('down'); if (KP.ArrowLeft || KP.KeyA) UI.invNav('left'); if (KP.ArrowRight || KP.KeyD) UI.invNav('right');
         if (KP.Enter || KP.Space) UI.invNav('ok'); if (KP.KeyU) UI.invNav('use'); if (KP.KeyX || KP.Delete) UI.invNav('drop');
       }
-      if (G.ui === 'diary') { for (let i = 1; i <= 6; i++) if (KP['Digit' + i]) { UI.tab = i - 1; UI.renderDiary(); } if (KP.PageUp) UI.shiftTab(-1); if (KP.PageDown) UI.shiftTab(1); }
+      if (G.ui === 'diary') { for (let i = 1; i <= 6; i++) if (KP['Digit' + i]) { UI.tab = i - 1; UI.renderDiary(true); } if (KP.PageUp) UI.shiftTab(-1); if (KP.PageDown) UI.shiftTab(1); keyMenu(); }
       if (pad.on) padMenu();
+      if (!G.ui) eatInput(); // se cargó una partida o se cerró desde el menú
       return;
     }
     if (G.P.hidden) { if (act('diary')) UI.openDiary(); return; }
@@ -795,30 +912,45 @@
     if (act('map')) { UI.openDiary(0); return; }
     if (act('diary')) { UI.openDiary(); return; }
   }
+  function keyMenu() {
+    for (const [k, a] of [['ArrowUp', 'up'], ['ArrowDown', 'down'], ['ArrowLeft', 'left'], ['ArrowRight', 'right'], ['Enter', 'ok'], ['Space', 'ok']]) if (KP[k]) { KP[k] = false; UI.padNav(a); }
+  }
+  // Mando en menús: cruceta o stick izquierdo mueven la selección en cualquier dirección; el derecho desplaza la página
+  let navDir = null;
   function padMenu() {
-    const m = { 12: 'up', 13: 'down', 14: 'left', 15: 'right', 0: 'ok', 4: 'lb', 5: 'rb' };
-    for (const b in m) if (pp(+b)) UI.padNav(G.ui === 'inv' && b === '4' ? 'rot' : G.ui === 'inv' && b === '5' ? 'drop' : m[b]);
-    if (G.ui === 'inv' && pp(2)) UI.invNav('use');
-    // stick izquierdo como cruceta
-    pad.navT = (pad.navT || 0) - 1 / 60;
+    const ms = performance.now(), dt = Math.min(0.05, (ms - (pad.menuMs || ms)) / 1000); pad.menuMs = ms;
+    const inv = G.ui === 'inv';
+    if (pp(0)) UI.padNav('ok');
+    if (pp(4)) UI.padNav(inv ? 'rot' : 'lb'); if (pp(5)) UI.padNav(inv ? 'drop' : 'rb');
+    if (inv && pp(2)) UI.invNav('use');
     const ax = pad.ax[0], ay = pad.ax[1];
-    if ((Math.abs(ax) > 0.6 || Math.abs(ay) > 0.6) && pad.navT <= 0) { pad.navT = 0.2; UI.padNav(Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : ay > 0 ? 'down' : 'up'); }
+    let d = pad.b[12] ? 'up' : pad.b[13] ? 'down' : pad.b[14] ? 'left' : pad.b[15] ? 'right' : null;
+    if (!d && Math.max(Math.abs(ax), Math.abs(ay)) > 0.45) d = Math.abs(ax) > Math.abs(ay) ? (ax > 0 ? 'right' : 'left') : ay > 0 ? 'down' : 'up';
+    pad.navT = (pad.navT || 0) - dt;
+    if (d !== navDir) { navDir = d; pad.navT = 0.34; if (d) UI.padNav(d); }
+    else if (d && pad.navT <= 0) { pad.navT = UI.edit ? 0.05 : 0.13; UI.padNav(d); }
+    if (pad.ax[3] || pad.ax[2]) UI.scroll(pad.ax[2] * 900 * dt, pad.ax[3] * 1100 * dt);
   }
 
   // ---------- Título ----------
   function titleCam(dt) {
     const t = G.time * 0.05, c = G.cam;
     c.fov = 60; c.position.set(X(583) + Math.sin(t) * 8, 2.0, Z(1820) + Math.cos(t) * 3); c.lookAt(X(583), 3.0, Z(1560)); c.updateProjectionMatrix();
-    flash.visible = false; G.scene.fog.near = 3; G.scene.fog.far = 40;
+    flash.visible = false;
   }
   function showTitle() {
     G.state = 'title';
     UI.screen(`<div class="scr title"><h1>CENIZA</h1><p class="sub">Penitenciaría en ruinas · Planta baja</p>
       <div class="col"><button data-new="1">Nueva partida</button>${UI.slotButtons()}<button data-help="1">Controles</button></div>
-      <p class="dim">Teclado y ratón o mando. Haz clic en el juego para mirar con el ratón.</p></div>`);
+      <p class="dim">Beta 3 · Teclado y ratón, mando o pantalla táctil.</p></div>`);
   }
   function showHelp() {
     UI.screen(`<div class="scr"><h2>Controles</h2><div class="ctlwrap">${UI.controls}</div><div class="col"><button data-title="1">Volver</button></div></div>`);
+  }
+  const DTXT = ['La experiencia original.', 'Tus armas y curaciones rinden 15% menos. Ellos pegan 15% más y atacan cada 4 s.', 'Tus armas y curaciones rinden 30% menos. Ellos pegan 30% más y atacan cada 3 s.', 'Tus armas y curaciones rinden 45% menos. Ellos pegan 45% más y atacan cada 2 s.'];
+  let chosen = 0;
+  function showDiff() {
+    UI.screen(`<div class="scr"><h2>Dificultad</h2><div class="diffs">${G.DIFF.map((d, i) => `<button data-diff="${i}"><b>${d.n}</b><small>${DTXT[i]}</small></button>`).join('')}</div><div class="col"><button data-title="1">Volver</button></div></div>`);
   }
   function intro() {
     G.state = 'intro';
@@ -827,8 +959,9 @@
   $('screen').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     A.init(); A.play('page');
-    if (b.dataset.new) intro();
-    else if (b.dataset.go) { startGame(null); }
+    if (b.dataset.new) showDiff();
+    else if (b.dataset.diff) { chosen = +b.dataset.diff; intro(); }
+    else if (b.dataset.go) { startGame(null, chosen); }
     else if (b.dataset.l) G.loadGame(+b.dataset.l);
     else if (b.dataset.help) showHelp();
     else if (b.dataset.title) { clearWorld(); G.P = newPlayer(); G.post.uniforms.fade.value = 0; showTitle(); }
@@ -838,7 +971,7 @@
   function boot() {
     G.initRender(canvas);
     initLights();
-    G.buildWorld();
+    G.buildWorld(); G.initWeather();
     pModel = G.buildPlayer(); G.scene.add(pModel.root);
     vm = G.buildViewModel(); G.cam.add(vm.vm);
     muzzleL = new THREE.PointLight(0xffc070, 0, 8, 2); G.scene.add(muzzleL);

@@ -1,0 +1,42 @@
+{
+  "name": "ceniza-planta-baja",
+  "productName": "Ceniza",
+  "version": "0.3.0",
+  "description": "Ceniza: planta baja. Terror y supervivencia con estética de 32 bits.",
+  "author": "NahumSolCas01",
+  "private": true,
+  "main": "main.js",
+  "scripts": {
+    "prepare-game": "node prepare.js",
+    "start": "node prepare.js && electron .",
+    "dist": "node dist.js"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.nahumsolcas.ceniza",
+    "productName": "Ceniza",
+    "electronLanguages": [
+      "es",
+      "es-419",
+      "en-US"
+    ],
+    "files": [
+      "main.js",
+      "game/**/*"
+    ],
+    "directories": {
+      "output": "../../dist/windows"
+    },
+    "win": {
+      "target": "portable",
+      "icon": "icon.png"
+    },
+    "portable": {
+      "splashImage": "splash.bmp", "artifactName": "Ceniza-v${version}-windows.exe"
+    },
+    "publish": null
+  }
+}

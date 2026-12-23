@@ -2,3 +2,6 @@
 *.log
 Thumbs.db
 .DS_Store
+node_modules/
+dist/
+apps/windows/game/

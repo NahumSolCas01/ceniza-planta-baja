@@ -4,7 +4,7 @@
   const G = (window.G = {});
 
   // ---------- Ajustes ----------
-  const DEF = { master: 0.8, music: 0.6, sfx: 0.9, res: 240, jitter: true, dither: true, fog: 1, bright: 1.3, gamma: 1, fov: 72, hud: true, cross: true, sens: 1, invY: false, pad: 1 };
+  const DEF = { master: 0.8, music: 0.6, sfx: 0.9, res: 240, jitter: true, dither: true, fog: 1, bright: 1.3, gamma: 1, fov: 72, hud: true, cross: true, sens: 1, invY: false, pad: 1, tsens: 1, touch: true };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('ceniza.cfg') || '{}'); } catch (e) {}
   G.S = Object.assign({}, DEF, saved);
@@ -99,6 +99,26 @@
   });
   T.bars = ct(32, 28, (x, s, r) => { fill(x, s, (i) => { const v = n(r, 8); return i % 8 < 2 ? [70 + v, 44 + v, 30] : [12, 9, 7]; }); });
   T.paper = ct(32, 29, (x, s, r) => { fill(x, s, (i, j) => { const v = n(r, 8); const line = j % 5 === 0 && i > 4 && i < 28 && j > 6; return line ? [90, 70, 50] : [196 + v, 180 + v, 140 + v]; }); });
+  // Pisos: 128 px, con mipmaps suaves (el píxel sigue marcado de cerca, pero no parpadea a lo lejos)
+  function ft(seed, fn) { const t = ct(128, seed, fn); t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 8; return t; }
+  function stains(x, s, r, k) { for (let i = 0; i < k; i++) { const cx = r() * s, cy = r() * s, R = 5 + r() * 16; for (let j = 0; j < R * 5; j++) { const a = r() * 6.28, d = Math.sqrt(r()) * R; x.fillStyle = 'rgba(16,11,7,' + (0.1 + r() * 0.25) + ')'; x.fillRect((cx + Math.cos(a) * d) | 0, (cy + Math.sin(a) * d) | 0, 2, 2); } } }
+  T.fTile = ft(41, (x, s, r) => {
+    const h = Array.from({ length: 16 }, () => r());
+    fill(x, s, (i, j) => {
+      const a = i & 31, b = j & 31, id = (i >> 5) + (j >> 5) * 4, v = n(r, 6) + h[id] * 16;
+      if (a < 2 || b < 2) return [30 + n(r, 4), 24, 18];
+      const e = a === 2 || b === 2 ? 14 : a === 31 || b === 31 ? -14 : 0;
+      return ((i >> 5) + (j >> 5)) & 1 ? [100 + v + e, 88 + v + e, 70 + v + e] : [74 + v + e, 68 + v + e, 56 + v + e];
+    });
+    for (let k = 0; k < 3; k++) { const a = ((r() * 4) | 0) * 32 + 2, b = ((r() * 4) | 0) * 32 + 2; for (let q = 0; q < 700; q++) { const v = 34 + r() * 26; x.fillStyle = `rgb(${v},${v * 0.82},${v * 0.64})`; x.fillRect(a + ((r() * 30) | 0), b + ((r() * 30) | 0), 1, 1); } }
+    cracks(x, s, r, 12); stains(x, s, r, 7);
+  });
+  T.fConc = ft(42, (x, s, r) => { fill(x, s, (i, j) => { const v = n(r, 9) + Math.sin(i * 0.098) * Math.cos(j * 0.098) * 7; return i % 64 < 2 || j % 64 < 2 ? [38, 32, 26] : [82 + v, 74 + v, 62 + v]; }); stains(x, s, r, 9); cracks(x, s, r, 11); for (let k = 0; k < 60; k++) { const v = 95 + r() * 25; x.fillStyle = `rgb(${v},${v * 0.9},${v * 0.76})`; x.fillRect((r() * s) | 0, (r() * s) | 0, 2, 1); } });
+  T.fWood = ft(43, (x, s, r) => { const h = Array.from({ length: 8 }, () => r()); fill(x, s, (i, j) => { const pl = j >> 4, v = n(r, 5) + Math.sin(i * 0.2 + pl * 9 + Math.sin(j * 0.9)) * 6 + h[pl] * 18; const seam = j % 16 === 0 || (i + pl * 47) % 128 < 1; return seam ? [22, 14, 9] : [76 + v, 52 + v * 0.8, 34 + v * 0.6]; }); stains(x, s, r, 6); streaks(x, s, r, 5, 0.2); });
+  T.fGrass = ft(44, (x, s, r) => { fill(x, s, (i, j) => { const v = n(r, 12) + Math.sin(i * 0.147) * Math.sin(j * 0.098) * 10; return [58 + v, 56 + v, 34 + v * 0.6]; }); for (let k = 0; k < 520; k++) { x.fillStyle = ['#5a5226', '#3e3a1c', '#6a6432', '#2e2a16'][(r() * 4) | 0]; x.fillRect((r() * s) | 0, (r() * s) | 0, 1, 2 + (r() * 4) | 0); } });
+  T.fDirt = ft(45, (x, s, r) => { fill(x, s, (i, j) => { const v = n(r, 12) + Math.sin(i * 0.098 + 2) * Math.cos(j * 0.147) * 9; return [62 + v, 48 + v * 0.8, 33 + v * 0.6]; }); for (let k = 0; k < 150; k++) { const v = 70 + r() * 45; x.fillStyle = `rgb(${v},${v * 0.85},${v * 0.66})`; x.fillRect((r() * s) | 0, (r() * s) | 0, 1 + ((r() * 3) | 0), 1 + ((r() * 2) | 0)); } stains(x, s, r, 4); });
+  T.fAsph = ft(46, (x, s, r) => { fill(x, s, () => { const v = n(r, 11); return [46 + v, 44 + v, 42 + v]; }); stains(x, s, r, 5); cracks(x, s, r, 12); });
+  T.fCourt = ft(47, (x, s, r) => { fill(x, s, () => { const v = n(r, 11); return [106 + v, 56 + v * 0.7, 34 + v * 0.5]; }); stains(x, s, r, 6); cracks(x, s, r, 11); });
   T.screen = (function () {
     const c = document.createElement('canvas'); c.width = c.height = 32;
     const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false;
@@ -116,13 +136,44 @@
   G.snapU = { value: new THREE.Vector2(160, 120) };
   G.clipPlane = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1.35);
   G.clipMats = [];
+  // Niebla medida desde el jugador (en isométrica) o en radio desde la cámara. x,z: jugador · w: 1 = desde el jugador
+  G.fogU = { value: new THREE.Vector4(0, 0, 0, 0) };
+  const FOGV = `#ifdef USE_FOG
+    { vec4 fw = modelMatrix * vec4(position, 1.0);
+    #ifdef USE_SIZEATTENUATION
+      fw = modelMatrix[3];
+    #endif
+    fogDepth = uFogC.w > 0.5 ? length(fw.xz - uFogC.xy) : length(mvPosition.xyz); }
+  #endif`;
+  function fogV(sh) { sh.uniforms.uFogC = G.fogU; sh.vertexShader = 'uniform vec4 uFogC;\n' + sh.vertexShader.replace('#include <fog_vertex>', FOGV); }
+  G.fogMat = function (m) { m.onBeforeCompile = fogV; m.customProgramCacheKey = () => 'fogr'; return m; };
   function psx(m) {
     m.onBeforeCompile = (sh) => {
+      fogV(sh);
       sh.uniforms.uSnap = G.snapU;
       sh.vertexShader = 'uniform vec2 uSnap;\n' + sh.vertexShader.replace('#include <project_vertex>',
         '#include <project_vertex>\nif(uSnap.x>0.0&&gl_Position.w>1.2){vec4 q=gl_Position;q.xy=floor(q.xy/q.w*uSnap+0.5)/uSnap*q.w;gl_Position=q;}');
     };
     m.customProgramCacheKey = () => 'psx';
+    return m;
+  }
+  // Pisos: nunca llevan temblor de vértices (al mover los vértices de dos capas casi pegadas, una atravesaba a la otra),
+  // no proyectan sombra sobre sí mismos y llevan manchas grandes para que la textura no se note repetida.
+  function floorMat(tex, o, plain) {
+    const m = new THREE.MeshPhongMaterial(Object.assign({ map: tex, shininess: 0, specular: 0 }, o || {}));
+    if (o && o.emissive != null && tex) m.emissiveMap = tex;
+    m.userData.floor = true;
+    m.onBeforeCompile = (sh) => {
+      fogV(sh);
+      if (plain) return;
+      sh.vertexShader = 'varying vec2 vFw;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvFw=(modelMatrix*vec4(position,1.)).xz;');
+      sh.fragmentShader = `varying vec2 vFw;
+float fh(vec2 p){p=fract(p*vec2(.1031,.1030)+.37);p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float fn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fh(i),fh(i+vec2(1,0)),f.x),mix(fh(i+vec2(0,1)),fh(i+vec2(1,1)),f.x),f.y);}
+` + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\nfloat gr=fn(vFw*.33+40.)*.6+fn(vFw*1.1+90.)*.4;gr=mix(.5,1.2,smoothstep(.2,.75,gr));diffuseColor.rgb*=gr;')
+        .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance*=gr;');
+    };
+    m.customProgramCacheKey = () => (plain ? 'floorp' : 'floor');
     return m;
   }
   G.psx = psx;
@@ -136,17 +187,24 @@
   function outMat(tex, c, o) { const m = mat(tex, Object.assign({ emissive: c }, o || {})); m.emissiveMap = tex; return m; }
   G.M = {
     brick: mat(T.brick), brickOut: outMat(T.brick, 0x3a424c), conc: mat(T.conc), concOut: outMat(T.conc, 0x3c444e),
-    tile: mat(T.tile), tileMoon: outMat(T.tile, 0x4a5662), dirt: outMat(T.dirt, 0x3a434c), grass: outMat(T.grass, 0x3a434c),
+    tile: mat(T.tile), tileMoon: floorMat(T.fTile, { emissive: 0x4a5662, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), dirt: outMat(T.dirt, 0x3a434c), grass: outMat(T.grass, 0x3a434c),
     metal: mat(T.metal), metalOut: outMat(T.metal, 0x3a424c), rust: mat(T.rust), rustOut: outMat(T.rust, 0x3a424c),
     wood: mat(T.wood), woodOut: outMat(T.wood, 0x343c44), asph: outMat(T.asph, 0x3a424c), court: outMat(T.court, 0x3a424c),
     track: outMat(T.track, 0x343c44), rock: mat(T.rock), rockOut: outMat(T.rock, 0x3a424c), locker: mat(T.locker),
     bars: mat(T.bars, { transparent: false }), concMoon: outMat(T.conc, 0x46525e),
-    puddle: mat(null, { color: 0x15181b, shininess: 90, specular: 0x8a8a80, emissive: 0x0a0d10, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    puddleOut: mat(null, { color: 0x15181b, shininess: 90, specular: 0x8a8a80, emissive: 0x2a3440, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    paperF: mat(T.paper, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }),
+    puddle: floorMat(null, { color: 0x15181b, shininess: 90, specular: 0x8a8a80, emissive: 0x0a0d10, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, true),
+    puddleOut: floorMat(null, { color: 0x15181b, shininess: 90, specular: 0x8a8a80, emissive: 0x2a3440, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, true),
+    paperF: floorMat(T.paper, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }, true),
     screen: mat(T.screen, { emissive: 0x9fd0a0 }), dark: mat(null, { color: 0x060403 }),
-    bulb: new THREE.MeshBasicMaterial({ color: 0xffd9a0 }),
+    bulb: G.fogMat(new THREE.MeshBasicMaterial({ color: 0xffd9a0 })),
+    fTile: floorMat(T.fTile), fConc: floorMat(T.fConc), fWood: floorMat(T.fWood),
+    fGrass: floorMat(T.fGrass, { emissive: 0x3a434c, shininess: 12, specular: 0x14181c }), fDirt: floorMat(T.fDirt, { emissive: 0x3a434c, shininess: 12, specular: 0x14181c }),
+    fAsph: floorMat(T.fAsph, { emissive: 0x3a424c, shininess: 40, specular: 0x30343a }), fCourt: floorMat(T.fCourt, { emissive: 0x3a424c, shininess: 40, specular: 0x30343a }),
+    fConcOut: floorMat(T.fConc, { emissive: 0x3c444e, shininess: 40, specular: 0x30343a }), fTrack: floorMat(T.track, { emissive: 0x343c44, shininess: 30, specular: 0x202428 }),
   };
+  // Materiales a la intemperie: el relámpago sube su luz propia
+  const outMats = Object.values(G.M).filter((m) => m.emissive && m.emissive.getHex() && m !== G.M.screen).map((m) => ({ m, c: m.emissive.clone() }));
+  G.setLightning = (L) => { for (const o of outMats) o.m.emissive.copy(o.c).multiplyScalar(1 + L * 3.5); };
   G.M.screen.emissiveMap = T.screen;
   void moon;
 
@@ -181,9 +239,10 @@ void main(){
     G.scene = new THREE.Scene();
     G.scene.background = new THREE.Color(0x0a0705);
     G.scene.fog = new THREE.Fog(0x0a0705, 3, 30);
-    G.cam = new THREE.PerspectiveCamera(G.S.fov, 1, 0.08, 260);
+    G.cam = new THREE.PerspectiveCamera(G.S.fov, 1, 0.1, 260);
     G.scene.add(G.cam);
-    G.rt = new THREE.WebGLRenderTarget(320, 240, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+    // stencilBuffer pide profundidad de 24 bits; con la de 16 los pisos cercanos entre sí parpadeaban
+    G.rt = new THREE.WebGLRenderTarget(320, 240, { stencilBuffer: true, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
     G.post = new THREE.ShaderMaterial({
       uniforms: { tD: { value: G.rt.texture }, res: { value: new THREE.Vector2(320, 240) }, t: { value: 0 }, nv: { value: 0 }, camOn: { value: 0 }, dmg: { value: 0 }, dith: { value: 1 }, bright: { value: 1 }, gamma: { value: 1 }, boost: { value: 0 }, fade: { value: 0 } },
       vertexShader: 'varying vec2 vUv;void main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
@@ -271,7 +330,7 @@ void main(){
       const bg = new THREE.BufferGeometry();
       bg.setAttribute('position', new THREE.BufferAttribute(P, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(N, 3)); bg.setAttribute('uv', new THREE.BufferAttribute(U, 2));
       bg.computeBoundingSphere();
-      const me = new THREE.Mesh(bg, m); me.castShadow = true; me.receiveShadow = true;
+      const me = new THREE.Mesh(bg, m); me.castShadow = !m.userData.floor; me.receiveShadow = true;
       parent.add(me);
     }
   }
@@ -288,6 +347,10 @@ void main(){
         const k = i * 1000 + j; let L = cgrid.get(k); if (!L) cgrid.set(k, (L = [])); L.push(c);
       }
     return c;
+  };
+  G.removeCol = function (c) {
+    G.cols.splice(G.cols.indexOf(c), 1);
+    for (const L of cgrid.values()) { const i = L.indexOf(c); if (i >= 0) L.splice(i, 1); }
   };
   G.near = function (x, z, r) {
     stamp++; const out = [];
@@ -390,10 +453,10 @@ void main(){
     gen++; heap.length = 0; hf.length = 0;
     const ti = t % NW, tj = (t / NW) | 0;
     seen[s] = gen; gS[s] = 0; par[s] = -1; hpush(s, 0);
-    let it = 0, found = false;
-    while (heap.length && it++ < 14000) {
+    let it = 0, found = false, best = s, bh = 1e9;
+    while (heap.length && it++ < 24000) {
       const k = hpop(); if (k === t) { found = true; break; }
-      const ci = k % NW, cj = (k / NW) | 0;
+      const ci = k % NW, cj = (k / NW) | 0, hh = Math.hypot(ti - ci, tj - cj); if (hh < bh) { bh = hh; best = k; }
       for (let dj = -1; dj <= 1; dj++) for (let di = -1; di <= 1; di++) {
         if (!di && !dj) continue;
         const i = ci + di, j = cj + dj; if (i < 0 || j < 0 || i >= NW || j >= NH) continue;
@@ -405,8 +468,8 @@ void main(){
         hpush(q, ng + Math.hypot(ti - i, tj - j));
       }
     }
-    if (!found) return null;
-    const pts = []; let k = t;
+    // Sin camino completo (una reja cerrada): llega lo más cerca posible
+    const pts = []; let k = found ? t : best;
     while (k >= 0) { pts.push({ x: OX + ((k % NW) + 0.5) * NC, z: OZ + (((k / NW) | 0) + 0.5) * NC }); k = par[k]; }
     pts.reverse();
     // Suavizado por línea de paso
@@ -416,6 +479,7 @@ void main(){
       while (j > i + 1 && !G.walkLine(pts[i].x, pts[i].z, pts[j].x, pts[j].z)) j--;
       out.push(pts[j]); i = j;
     }
+    out.partial = !found;
     return out;
   };
 })();

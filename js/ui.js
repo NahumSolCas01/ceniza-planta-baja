@@ -25,6 +25,7 @@
     $('hpb').className = P.hp < 30 ? 'low' : '';
     $('adb').style.width = (P.boost > 0 ? (P.boost / 12) * 100 : P.adr) + '%';
     $('adbar').classList.toggle('boost', P.boost > 0);
+    $('nob').style.width = P.noise + '%'; $('nobar').className = 'bar' + (P.noise > 50 ? ' loud' : P.noise > 25 ? ' mid' : '');
     const at = G.armorTotal();
     [...$('arm').children].forEach((s, i) => s.classList.toggle('on', i < at));
     $('armt').textContent = at + '/10';
@@ -44,7 +45,7 @@
       $('rec').style.visibility = Math.floor(G.time * 2) % 2 ? 'visible' : 'hidden';
     }
     $('lockov').style.display = P.hidden ? '' : 'none';
-    G.lockHint = G.state === 'play' && !G.ui && G.view !== 'iso' && !document.pointerLockElement;
+    G.lockHint = !G.touch.on && G.state === 'play' && !G.ui && G.view !== 'iso' && !document.pointerLockElement;
     $('hint').style.display = G.lockHint ? '' : 'none';
     for (const l of logs) l.life -= dt;
     if (logs.length && logs[0].life <= 0) { logs = logs.filter((l) => l.life > 0); $('log').innerHTML = logs.map((l) => '<div>' + esc(l.t) + '</div>').join(''); }
@@ -55,12 +56,13 @@
   UI.open = function (name) {
     G.ui = name;
     for (const id of ['inv', 'diary', 'doc', 'screen']) $(id).classList.toggle('hide', id !== name);
+    UI.edit = null; UI.navEl = null;
     if (name && document.pointerLockElement) document.exitPointerLock();
   };
   UI.close = function () {
     if (G.ui === 'screen') return;
     if (UI.hold) { cancelHold(); }
-    G.ui = null; for (const id of ['inv', 'diary', 'doc']) $(id).classList.add('hide');
+    UI.edit = null; G.ui = null; for (const id of ['inv', 'diary', 'doc']) $(id).classList.add('hide');
     G.A.play('page');
   };
 
@@ -109,20 +111,22 @@
   }
   function renderDesc() {
     const it = sel && Inv.items.includes(sel) ? sel : null;
-    if (!it) { $('idesc').innerHTML = '<p class="dim">Selecciona un objeto. Arrástralo para moverlo; [R] lo gira.</p>'; return; }
+    if (!it) { $('idesc').innerHTML = '<p class="dim">Selecciona un objeto. Arrástralo para moverlo; [R] o el botón Girar lo giran.</p>'; return; }
     const d = I[it.id];
     const acts = [];
     if (d.heal || d.use) acts.push(['use', it.id === 'pila' ? 'Recargar linterna' : it.id === 'linterna' ? (G.P.flash ? 'Apagar' : 'Encender') : 'Usar']);
     if (d.wep) acts.push(['use', G.P.wep === d.wep ? 'Equipado' : 'Equipar']);
+    if (d.w !== d.h) acts.push(['rot', 'Girar']);
     acts.push(['drop', 'Tirar']);
-    const extra = it.id === 'linterna' ? ` Batería: ${Math.ceil(G.P.fbat - 1e-6)}/4.` : it.id === 'pila' ? ` Tienes ${Inv.count('pila')}.` : '';
+    const extra = it.id === 'linterna' ? ` Batería: ${Math.ceil(G.P.fbat - 1e-6)}/4.` : it.id === 'pila' ? ` Tienes ${Inv.count('pila')}.` : G.F.diff && (d.wep || d.heal) ? ` En dificultad ${G.diff().n} rinde ${Math.round((d.heal ? G.diff().h : G.diff().w) * 100)}% de eso.` : '';
     $('idesc').innerHTML = `<h3>${esc(d.n)}${it.q > 1 ? ' ×' + it.q : ''}</h3><p>${esc(d.d + extra)}</p><div class="acts">${acts.map(([a, t]) => `<button data-a="${a}">${t}</button>`).join('')}</div>`;
   }
   $('idesc').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b || !sel) return;
-    if (b.dataset.a === 'use') G.useItem(sel); else { G.dropItem(sel); sel = null; }
+    if (b.dataset.a === 'use') G.useItem(sel); else if (b.dataset.a === 'rot') { if (Inv.fits(sel.id, sel.x, sel.y, !sel.rot, sel)) { sel.rot = !sel.rot; G.A.play('click'); } else { UI.log('No cabe girado en ese lugar.'); G.A.play('locked'); } } else { G.dropItem(sel); sel = null; }
     renderInv();
   });
+  $('invx').addEventListener('click', () => UI.close());
   function gridPos(e) { const r = $('grid').getBoundingClientRect(); return { x: (e.clientX - r.left) / cs, y: (e.clientY - r.top) / cs }; }
   $('grid').addEventListener('pointerdown', (e) => {
     const el = e.target.closest('.it'); if (!el) { const p = gridPos(e); UI.invCur = { x: Math.floor(p.x), y: Math.floor(p.y) }; renderInv(); return; }
@@ -182,22 +186,24 @@
   UI.tab = 0;
   UI.openDiary = function (tab) {
     if (tab != null) UI.tab = tab;
-    UI.open('diary'); G.A.play('page'); renderDiary();
-    if (G.padActive) UI.padNav('down');
+    UI.open('diary'); G.A.play('page'); renderDiary(true);
   };
-  function renderDiary() {
+  function renderDiary(fresh) {
+    const keep = !fresh && UI.navEl ? focusables().indexOf(UI.navEl) : -1, top = $('page').scrollTop; UI.edit = null; UI.navEl = null;
     $('tabs').innerHTML = '<p class="lbrb">LB ◀ ▶ RB</p>' + TABS.map((t, i) => `<button class="${i === UI.tab ? 'on' : ''}" data-t="${i}"><small>${i + 1}</small>${t}</button>`).join('') + '<button class="x" data-x="1">Cerrar <small>(B)</small></button>';
     const pg = $('page');
     pg.innerHTML = '<h2>' + TABS[UI.tab] + '</h2>' + [pMap, pStory, pDocs, pSave, pCfg, pCraft][UI.tab]();
     if (UI.tab === 0) drawMap();
     if (UI.tab === 4) bindCfg();
+    pg.scrollTop = fresh ? 0 : top;
+    const els = focusables(); if (keep >= 0) padFocus(els[Math.min(keep, els.length - 1)], true); else if (G.padActive && els.length) padFocus(els[0], true);
   }
   UI.renderDiary = renderDiary;
-  UI.shiftTab = (d) => { UI.tab = (UI.tab + d + TABS.length) % TABS.length; G.A.play('page'); renderDiary(); if (G.padActive) UI.padNav('down'); };
+  UI.shiftTab = (d) => { UI.tab = (UI.tab + d + TABS.length) % TABS.length; G.A.play('page'); renderDiary(true); };
   $('tabs').addEventListener('click', (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.x) { UI.close(); return; }
-    UI.tab = +b.dataset.t; G.A.play('page'); renderDiary();
+    UI.tab = +b.dataset.t; G.A.play('page'); renderDiary(true);
   });
 
   function pMap() {
@@ -249,7 +255,7 @@
   UI.drawMap = () => { if (G.ui === 'diary' && UI.tab === 0) drawMap(); };
   function pStory() {
     return `<p>${esc(G.INTRO)}</p><ol class="objs">${G.OBJ.map((o, i) => `<li class="${i < G.F.obj ? 'done' : i === G.F.obj ? 'cur' : 'todo'}">${i <= G.F.obj ? esc(o.t) : '…'}</li>`).join('')}</ol>
-      <p class="dim">Documentos encontrados: ${G.F.docs.size} de ${Object.keys(G.DOCS).length}. Prisioneros abatidos: ${G.F.kills}.</p>`;
+      <p class="dim">Documentos encontrados: ${G.F.docs.size} de ${Object.keys(G.DOCS).length}. Prisioneros abatidos: ${G.F.kills}. Dificultad: ${G.diff().n}. Por cada uno que cae llegan ${1 + Math.floor(G.time / 300)}.</p>`;
   }
   let reading = null;
   function pDocs() {
@@ -265,7 +271,7 @@
     if (b.dataset.doc) { reading = b.dataset.doc; G.A.play('page'); renderDiary(); }
     if (b.dataset.save) { const err = G.saveGame(+b.dataset.save); UI.log(err || 'Partida guardada en la página ' + b.dataset.save + '.'); renderDiary(); }
     if (b.dataset.load) { G.loadGame(+b.dataset.load); }
-    if (b.dataset.craft) { G.craft(+b.dataset.craft); renderDiary(); }
+    if (b.dataset.craft) { if (b.classList.contains('off')) { G.A.play('locked'); UI.log(b.dataset.why); } else { G.craft(+b.dataset.craft); renderDiary(); } }
     if (b.dataset.view) { G.setView(b.dataset.view); renderDiary(); }
   });
   function slotInfo(i) { const s = G.readSlot(i); if (!s) return '<span class="dim">Página en blanco</span>'; return `${esc(new Date(s.when).toLocaleString())}<br><span class="dim">${esc(s.room || '')} · vida ${Math.ceil(s.p.hp)} · tinta ${s.ink}</span>`; }
@@ -280,10 +286,10 @@
     ['Audio', [['master', 'Volumen general', 0, 1, 0.05], ['music', 'Ambiente y música', 0, 1, 0.05], ['sfx', 'Efectos', 0, 1, 0.05]]],
     ['Gráficos', [['res', 'Resolución interna', [180, 240, 360, 480]], ['jitter', 'Temblor de vértices (32 bits)'], ['dither', 'Tramado de color'], ['fog', 'Distancia de niebla', 0.6, 1.6, 0.05]]],
     ['Visibilidad', [['bright', 'Brillo', 0.6, 2, 0.05], ['gamma', 'Gamma', 0.7, 1.8, 0.05], ['fov', 'Campo de visión', 55, 100, 1], ['hud', 'Mostrar HUD'], ['cross', 'Mostrar mira']]],
-    ['Controles', [['sens', 'Sensibilidad del ratón', 0.2, 3, 0.05], ['pad', 'Sensibilidad del mando', 0.2, 3, 0.05], ['invY', 'Invertir eje vertical']]],
+    ['Controles', [['sens', 'Sensibilidad del ratón', 0.2, 3, 0.05], ['pad', 'Sensibilidad del mando', 0.2, 3, 0.05], ['tsens', 'Sensibilidad táctil', 0.2, 3, 0.05], ['touch', 'Botones táctiles en pantalla'], ['invY', 'Invertir eje vertical']]],
   ];
   function pCfg() {
-    let h = '<div class="cfg">';
+    let h = '<p class="dim">Con mando o teclado: muévete libremente; A o Enter sobre una barra para editarla (◀ ▶ ajusta) y A, B o Enter para terminar. Con ratón: clic y arrastra.</p><div class="cfg">';
     for (const [sec, rows] of CFG) {
       h += `<section${sec === 'Controles' ? ' class="wide"' : ''}><h3>${sec}</h3>`;
       for (const [k, label, a, b, st] of rows) {
@@ -298,12 +304,12 @@
     return h + '</div>';
   }
   const PADSVG = padDiagram();
-  const CONTROLS = `<table class="ctl"><thead><tr><th>Acción</th><th>Teclado y ratón</th><th>Mando</th></tr></thead><tbody>${[
-    ['Moverse / mirar', 'WASD / ratón (o flechas)', 'Stick izq. / stick der.'], ['Saltar', 'Espacio', 'A'], ['Correr', 'Shift', 'L3 (clic stick izq.)'],
-    ['Agacharse / caminar en cuclillas', 'C', 'B (toque)'], ['Tirarse al piso / arrastrarse', 'Z', 'B (mantener)'], ['Atacar (cuchillo, puño, disparo)', 'Clic izquierdo', 'RT'],
-    ['Apuntar (a la cabeza en isométrica)', 'Clic derecho', 'LT'], ['Linterna', 'F', 'LB'], ['Encendedor', 'G', 'RB'], ['Equipar cámara', 'Q', 'Cruceta ↑'], ['Visión nocturna', 'N', 'Cruceta ↓'],
-    ['Lanzar objeto', 'T', 'Cruceta ←'], ['Cambiar arma', '1 2 3 4 / rueda', 'Cruceta →'], ['Interactuar / recargar arma', 'E / R', 'X'], ['Recargar linterna (2 pilas)', 'F con la linterna vacía, o desde el inventario', 'LB con la linterna vacía'], ['Curación rápida', 'H', '—'],
-    ['Inventario', 'Tab o I', 'Y'], ['Mapa', 'M', 'Back / View'], ['Diario', 'J o Esc', 'Start / Menu'], ['Cambiar cámara', 'V', 'R3 (clic stick der.)'],
+  const CONTROLS = `<table class="ctl"><thead><tr><th>Acción</th><th>Teclado y ratón</th><th>Mando</th><th>Táctil</th></tr></thead><tbody>${[
+    ['Moverse / mirar', 'WASD / ratón (o flechas)', 'Stick izq. / stick der.', 'Lado izquierdo / arrastrar lado derecho'], ['Saltar', 'Espacio', 'A', 'Saltar'], ['Correr', 'Shift', 'L3 (clic stick izq.)', 'Empujar la palanca hasta el borde'],
+    ['Agacharse / caminar en cuclillas', 'C', 'B (toque)', 'Agachar (toque)'], ['Tirarse al piso / arrastrarse', 'Z', 'B (mantener)', 'Agachar (mantener)'], ['Atacar (cuchillo, puño, disparo)', 'Clic izquierdo', 'RT', 'Atacar'],
+    ['Apuntar (a la cabeza en isométrica)', 'Clic derecho', 'LT', 'Apuntar (se queda puesto)'], ['Linterna', 'F', 'LB', 'Luz'], ['Encendedor', 'G', 'RB', 'Fuego'], ['Equipar cámara', 'Q', 'Cruceta ↑', 'Cámara'], ['Visión nocturna', 'N', 'Cruceta ↓', 'Nocturna'],
+    ['Lanzar objeto', 'T', 'Cruceta ←', 'Lanzar'], ['Cambiar arma', '1 2 3 4 / rueda', 'Cruceta →', 'Arma'], ['Interactuar / recargar arma', 'E / R', 'X', 'Usar / Recargar'], ['Recargar linterna y cámara (2 pilas)', 'F con la linterna vacía, o desde el inventario', 'LB con la linterna vacía', 'Luz, o desde el inventario'], ['Curación rápida', 'H', '—', 'Curar'],
+    ['Inventario', 'Tab o I', 'Y', 'Maleta'], ['Mapa', 'M', 'Back / View', 'Diario'], ['Diario', 'J o Esc', 'Start / Menu', 'Diario'], ['Cambiar cámara', 'V', 'R3 (clic stick der.)', 'Vista'],
   ].map((r) => '<tr>' + r.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('')}</tbody></table>`;
   function bindCfg() {
     for (const [, rows] of CFG) for (const [k, , a, , st] of rows) {
@@ -319,13 +325,13 @@
   function pCraft() {
     const P = G.P;
     return '<p class="dim">Combina materiales para fabricar armas, munición y piezas de armadura. La armadura total va de 0 a 10. Los materiales escasean: no alcanza para fabricarlo todo.</p><div class="craft">' + G.RECIPES.map((r, i) => {
-      let ok = true;
-      const chips = Object.entries(r.req).map(([id, q]) => { const have = Inv.count(id), en = have >= q; if (!en) ok = false; return `<li class="${en ? 'ok' : 'no'}"><img src="${G.icons[id].url}" alt=""><span>${esc(I[id].n)}</span><b>${have}/${q}</b></li>`; }).join('');
+      let ok = true; const miss = [];
+      const chips = Object.entries(r.req).map(([id, q]) => { const have = Inv.count(id), en = have >= q; if (!en) { ok = false; miss.push(I[id].n + ' (' + (q - have) + ')'); } return `<li class="${en ? 'ok' : 'no'}"><img src="${G.icons[id].url}" alt=""><span>${esc(I[id].n)}</span><b>${have}/${q}</b></li>`; }).join('');
       let note = '';
       if (r.armor) { const cur = P.armor[r.armor[0]]; if (cur >= r.armor[1]) { ok = false; note = 'Ya lo tienes'; } else if (r.needs && P.armor[r.needs[0]] < r.needs[1]) { ok = false; note = 'Primero: Peto reforzado'; } }
       if (r.give && I[r.give[0]].wep && Inv.has(r.give[0])) { ok = false; note = 'Ya la tienes'; }
       const eff = r.armor ? `${r.armor[0] === 'pantalon' ? 'pantalón' : r.armor[0]} → ${r.armor[1]} pts` : r.give ? I[r.give[0]].d : '';
-      return `<div class="rc${ok ? ' can' : ''}"><div class="art"><img src="${G.recipeArt(r)}" alt=""></div><div class="rn"><b>${esc(r.n)}</b><small>${r.kind}</small></div><p class="eff">${esc(eff)}</p><p class="mt">Materiales</p><ul class="mats">${chips}</ul><button data-craft="${i}" ${ok ? '' : 'disabled'}>${note || 'Fabricar'}</button></div>`;
+      return `<div class="rc${ok ? ' can' : ''}"><div class="art"><img src="${G.recipeArt(r)}" alt=""></div><div class="rn"><b>${esc(r.n)}</b><small>${r.kind}</small></div><p class="eff">${esc(eff)}</p><p class="mt">Materiales</p><ul class="mats">${chips}</ul><button data-craft="${i}" class="${ok ? '' : 'off'}" data-why="${esc(note || 'Te falta: ' + miss.join(', '))}">${note || (ok ? 'Fabricar' : 'Faltan materiales')}</button></div>`;
     }).join('') + '</div>';
   }
 
@@ -358,7 +364,7 @@
       ${btn(345, 152, 8, '', '#1b120b')}${btn(415, 152, 8, '', '#1b120b')}
       ${btn(505, 145, 12, 'Y', '#8a6a1a')}${btn(480, 170, 12, 'X', '#2a4a6a')}${btn(530, 170, 12, 'B', '#7a1810')}${btn(505, 195, 12, 'A', '#3a5a2a')}
       ${lines}
-      <text x="630" y="345" text-anchor="middle" class="lt">En menús: cruceta o stick para moverte · A elige · B cierra · LB / RB cambian de sección del diario</text>
+      <text x="630" y="345" text-anchor="middle" class="lt">En menús: stick izq. o cruceta para moverte · stick der. desplaza · A elige o edita · B cierra · LB / RB cambian de sección</text>
     </svg>`;
   }
 
@@ -377,42 +383,65 @@
     return [1, 2, 3].map((i) => { const s = G.readSlot(i); return `<button data-l="${i}" ${s ? '' : 'disabled'}>Página ${i}${s ? ' · ' + esc(s.room || '') : ' · vacía'}</button>`; }).join('');
   };
 
-  // ---------- Navegación de menús con mando ----------
-  function padFocus(el) {
+  // ---------- Navegación de menús con mando o teclado ----------
+  // El foco se mueve en el espacio (arriba, abajo, izquierda, derecha) por todos los elementos, también por los que aún no se pueden usar.
+  UI.edit = null; UI.navEl = null;
+  const navRoot = () => (G.ui === 'diary' ? $('page') : $(G.ui));
+  const scroller = () => (G.ui === 'diary' ? $('page') : G.ui === 'inv' ? $('inv').firstElementChild : G.ui === 'doc' ? $('doc').firstElementChild : $('screen').querySelector('.ctlwrap') || $('screen'));
+  function focusables() { const root = navRoot(); return root ? [...root.querySelectorAll('button,input,select')].filter((e) => e.offsetParent !== null) : []; }
+  const boxOf = (el) => (el.closest('.rc') || el.closest('label') || el); // en el taller se recorre la tarjeta completa
+  function padFocus(el, quiet) {
     for (const o of document.querySelectorAll('.padf')) o.classList.remove('padf');
-    if (!el) return;
-    el.classList.add('padf'); const lab = el.closest('label'); if (lab) lab.classList.add('padf');
-    try { el.focus({ preventScroll: true }); } catch (e) { el.focus(); }
-    (lab || el).scrollIntoView({ block: 'nearest' });
+    UI.navEl = el || null; if (!el) return;
+    const bx = boxOf(el); el.classList.add('padf'); bx.classList.add('padf');
+    if (!el.disabled) try { el.focus({ preventScroll: true }); } catch (e) {}
+    if (!quiet || el !== focusables()[0]) bx.scrollIntoView({ block: 'nearest' });
   }
   UI.padFocus = padFocus;
+  UI.scroll = function (dx, dy) { const s = scroller(); if (s) { s.scrollTop += dy; s.scrollLeft += dx; } };
+  UI.endEdit = function () { if (!UI.edit) return; const l = UI.edit.closest('label'); if (l) l.classList.remove('editing'); UI.edit = null; G.A.play('click'); };
+  function startEdit(el) { UI.edit = el; const l = el.closest('label'); if (l) l.classList.add('editing'); G.A.play('beep'); }
   UI.padNav = function (a) {
     if (G.ui === 'inv') return UI.invNav(a);
-    const root = G.ui === 'diary' ? $('page') : $(G.ui); if (!root) return;
-    if (G.ui === 'diary' && (a === 'lb' || a === 'rb')) { UI.shiftTab(a === 'lb' ? -1 : 1); return; }
-    const els = [...root.querySelectorAll('button:not([disabled]),input,select')].filter((e) => e.offsetParent !== null);
-    if (!els.length) return;
-    let i = els.indexOf(document.activeElement);
-    if (i >= 0 && !els[i].classList.contains('padf')) padFocus(els[i]);
-    if (i < 0 && a !== 'ok') { padFocus(els[0]); return; }
-    const cur = els[i];
-    if ((a === 'left' || a === 'right') && cur && (cur.type === 'range' || cur.tagName === 'SELECT')) {
-      if (cur.type === 'range') { const st = +cur.step || 1; cur.value = +cur.value + (a === 'right' ? st : -st); }
-      else cur.selectedIndex = G.clamp(cur.selectedIndex + (a === 'right' ? 1 : -1), 0, cur.options.length - 1);
-      cur.dispatchEvent(new Event('input', { bubbles: true })); G.A.play('click'); return;
+    const root = navRoot(); if (!root) return;
+    if (UI.edit && !root.contains(UI.edit)) UI.edit = null;
+    if (UI.edit) {
+      const cur = UI.edit;
+      if (a === 'ok') { UI.endEdit(); return; }
+      const d = a === 'right' ? 1 : a === 'left' ? -1 : 0; if (!d) { if (a === 'lb' || a === 'rb') { UI.endEdit(); UI.shiftTab(a === 'lb' ? -1 : 1); } return; }
+      if (cur.type === 'range') cur.value = +cur.value + d * (+cur.step || 1); else cur.selectedIndex = G.clamp(cur.selectedIndex + d, 0, cur.options.length - 1);
+      cur.dispatchEvent(new Event('input', { bubbles: true })); return;
     }
-    if (a === 'up' || a === 'left') i = i <= 0 ? els.length - 1 : i - 1;
-    else if (a === 'down' || a === 'right') i = i < 0 || i >= els.length - 1 ? 0 : i + 1;
-    else if (a === 'ok') {
-      if (cur) {
-        if (cur.type === 'checkbox') { cur.checked = !cur.checked; cur.dispatchEvent(new Event('input', { bubbles: true })); }
-        else if (cur.tagName === 'BUTTON') { const key = cur.dataset.t || cur.dataset.save || cur.dataset.load || cur.dataset.craft || cur.dataset.view || cur.dataset.doc; const k2 = Object.keys(cur.dataset)[0]; cur.click(); const again = k2 && root.querySelector(`[data-${k2}="${key}"]`); if (again && again.offsetParent !== null) padFocus(again); }
-      } else padFocus(els[0]);
+    if (a === 'lb' || a === 'rb') { if (G.ui === 'diary') UI.shiftTab(a === 'lb' ? -1 : 1); return; }
+    const els = focusables(); let cur = els.includes(UI.navEl) ? UI.navEl : null;
+    if (a === 'ok') {
+      if (!cur) { if (els.length) padFocus(els[0]); return; }
+      if (cur.disabled) { G.A.play('locked'); return; }
+      if (cur.type === 'range' || cur.tagName === 'SELECT') startEdit(cur);
+      else if (cur.type === 'checkbox') { cur.checked = !cur.checked; cur.dispatchEvent(new Event('input', { bubbles: true })); G.A.play('click'); }
+      else cur.click();
       return;
     }
-    else return;
-    G.A.play('click');
-    padFocus(els[i]);
+    const sc = scroller(), vr = sc.getBoundingClientRect(), rect = (e) => boxOf(e).getBoundingClientRect();
+    const step = () => { if (a === 'up' || a === 'down') sc.scrollTop += a === 'down' ? 140 : -140; };
+    if (!els.length) { step(); return; }
+    // Si la palanca derecha dejó la selección fuera de la vista, se retoma desde lo que se está viendo
+    const vis = (e) => { const r = rect(e); return r.bottom > vr.top + 8 && r.top < vr.bottom - 8; };
+    if (!cur || !vis(cur)) { const v = els.filter(vis); if (v.length) { padFocus(a === 'up' ? v[v.length - 1] : v[0]); G.A.play('click'); return; } if (!cur) { step(); return; } }
+    const c = rect(cur), cx = (c.left + c.right) / 2, cy = (c.top + c.bottom) / 2, V = a === 'up' || a === 'down', sg = a === 'down' || a === 'right' ? 1 : -1;
+    let best = null, bs = 1e9;
+    for (const e of els) {
+      if (e === cur || boxOf(e) === boxOf(cur)) continue; const r = rect(e);
+      const ex = (r.left + r.right) / 2, ey = (r.top + r.bottom) / 2, main = (V ? ey - cy : ex - cx) * sg; if (main < 6) continue;
+      if (!V && Math.min(r.bottom, c.bottom) - Math.max(r.top, c.top) < 2) continue; // izquierda/derecha: solo en el mismo renglón
+      const gap = V ? Math.max(0, r.left - c.right, c.left - r.right) : 0, off = Math.abs(V ? ex - cx : ey - cy);
+      const s = main + gap * 2 + off * 0.35; if (s < bs) { bs = s; best = e; }
+    }
+    if (best) {
+      const r = rect(best); // si lo siguiente está muy lejos, primero desplaza para no saltarse texto
+      if (V && Math.abs(sg > 0 ? r.top - vr.bottom : r.bottom - vr.top) > vr.height * 0.6 && !vis(best)) { step(); return; }
+      padFocus(best); G.A.play('click');
+    } else step();
   };
   UI.padHint = function (on) { const h = $('padhint'); if (h) h.classList.toggle('hide', !on); };
 })();

@@ -2,8 +2,8 @@
 // Objetos, iconos en pixel art, inventario 8x8 con tamaños por objeto y recetas del taller.
 (function () {
   const I = (G.ITEMS = {
-    linterna: { n: 'Linterna', w: 1, h: 2, d: 'Linterna táctica de 4 barras; cada barra dura 5 minutos encendida. [F] o LB: encender y apagar. Se recarga con 2 pilas.', key: 1, use: 'flash' },
-    camara: { n: 'Cámara de video', w: 2, h: 2, d: 'Videocámara con visión nocturna. [Q] o cruceta ↑: equipar. [N] o cruceta ↓: visión nocturna (gasta batería).', key: 1, use: 'cam' },
+    linterna: { n: 'Linterna', w: 1, h: 2, d: 'Linterna táctica de 4 barras; cada barra dura 3 minutos encendida. [F] o LB: encender y apagar. Se recarga con 2 pilas, y esa misma recarga llena la cámara.', key: 1, use: 'flash' },
+    camara: { n: 'Cámara de video', w: 2, h: 2, d: 'Videocámara con visión nocturna. [Q] o cruceta ↑: equipar. [N] o cruceta ↓: visión nocturna. La batería dura 7 minutos de visión nocturna y se llena al recargar la linterna.', key: 1, use: 'cam' },
     diario: { n: 'Diario', w: 2, h: 2, d: 'Mapa, historia, artículos, guardado, ajustes y taller.', key: 1, use: 'diary' },
     pluma: { n: 'Pluma', w: 1, h: 2, d: 'Sin pluma no se puede escribir en el diario ni guardar.', key: 1 },
     cuchillo: { n: 'Cuchillo', w: 1, h: 2, d: 'Cuerpo 10 · cabeza 30.', wep: 'cuchillo' },
@@ -28,6 +28,13 @@
     pieza: { n: 'Piezas de arma', w: 2, h: 1, st: 5, d: 'Resortes, correderas y percutores.' },
     llave_bov: { n: 'Llave de la bóveda', w: 1, h: 1, d: 'Llave de seguridad con etiqueta: «BÓVEDA — ARMAMENTÍSTICA».', key: 1 },
     llave_sot: { n: 'Llave del sótano', w: 1, h: 1, d: 'Pesada, nueva. No es de aquí.', key: 1 },
+    llave_izq: { n: 'Llave del pasillo izquierdo', w: 1, h: 1, d: 'Abre la reja entre el salón principal y el pasillo izquierdo.', key: 1, tag: '#b8402a' },
+    llave_der: { n: 'Llave del pasillo derecho', w: 1, h: 1, d: 'Abre la reja entre el salón principal y el pasillo derecho.', key: 1, tag: '#3a6a9a' },
+    llave_nso: { n: 'Llave norte–sur izquierda', w: 1, h: 1, d: 'Abre la reja del pasillo izquierdo, a la altura de las escaleras.', key: 1, tag: '#d29a3a' },
+    llave_nse: { n: 'Llave norte–sur derecha', w: 1, h: 1, d: 'Abre la reja del pasillo derecho, a la altura de las escaleras.', key: 1, tag: '#6a8a3a' },
+    llave_ctl: { n: 'Llave de Control y revisión', w: 1, h: 1, d: 'Abre la puerta entre Control y revisión y el pasillo.', key: 1, tag: '#8a5a9a' },
+    llave_vis: { n: 'Llave de la Sala de visitas', w: 1, h: 1, d: 'Abre la reja entre la Sala de visitas y el pasillo.', key: 1, tag: '#c87a9a' },
+    llave_dir: { n: 'Llave de la Dirección', w: 1, h: 1, d: 'Abre la oficina del director. Ahí está la linterna de servicio.', key: 1, tag: '#e8e0c8' },
   });
 
   // ---------- Iconos ----------
@@ -62,6 +69,7 @@
       case 'pieza': r(2, 5, 12, 6, C.steel); r(16, 4, 12, 3, C.dark); r(16, 9, 10, 3, C.rust); r(4, 7, 8, 2, C.dark); break;
       case 'pila': r(5, 3, 6, 11, C.dark); r(5, 3, 6, 4, C.amber); r(7, 1, 2, 2, C.steel); r(6, 9, 4, 1, C.bone); break;
       case 'llave_bov': case 'llave_sot': r(2, 4, 6, 6, id === 'llave_sot' ? C.steel : C.amber); r(4, 6, 2, 2, C.ink); r(8, 6, 7, 2, id === 'llave_sot' ? C.steel : C.amber); r(12, 8, 2, 3, id === 'llave_sot' ? C.steel : C.amber); break;
+      case 'llave_izq': case 'llave_der': case 'llave_nso': case 'llave_nse': case 'llave_ctl': case 'llave_vis': case 'llave_dir': r(2, 2, 7, 7, C.amber); r(4, 4, 3, 3, C.ink); r(8, 5, 7, 2, C.amber); r(12, 7, 2, 3, C.amber); r(9, 7, 1, 2, C.amber); r(3, 9, 2, 2, C.steel); r(2, 10, 7, 5, I[id].tag); r(4, 12, 3, 1, C.ink); break;
       default: r(2, 2, W - 4, H - 4, C.bone);
     }
     return c;

@@ -4,13 +4,37 @@ Juego de terror en primera/tercera persona e isométrico, con estética de 32 bi
 
 ## Cómo jugar
 
-Es una página web estática (Three.js r128 desde cdnjs). Sírvela con cualquier servidor local:
+- **Windows:** descarga `Ceniza-v0.3.0-windows.exe` desde Releases y ábrelo; no se instala. F11 cambia la pantalla completa. No está firmado: Windows puede mostrar «Más información → Ejecutar de todas formas».
+- **Android 7 o posterior:** descarga `Ceniza-v0.3.0-android.apk` y permite instalar apps de esa fuente.
+- **Navegador:** es una página web estática y no necesita internet (Three.js y las fuentes vienen en `lib/`). Sírvela con cualquier servidor local:
 
 ```
 python -m http.server 8137
 ```
 
 y abre http://localhost:8137. Abrir `index.html` directamente también suele funcionar.
+
+## Cambios de la versión 0.3 (Beta 3)
+
+- **Piso:** profundidad de 24 bits, sin capas encimadas ni temblor de vértices, y texturas nuevas de 128 px.
+- **Rejas y llaves:** reja a la entrada de cada pasillo, otra a la altura de las escaleras (norte–sur), y puertas en Control y revisión, Sala de visitas y Dirección. Siete llaves al azar en cada partida; el juego comprueba que siempre exista una ruta.
+- El patio interior se abre desde adentro (reja con pasador) y el hueco patio–Casilleros se cerró, para que las rejas no se puedan rodear.
+- **Clima:** lluvia, relámpagos, truenos y neblina (espesa en exteriores, ligera adentro).
+- **Ruido:** barra de ruido; los enemigos cercanos van directo al origen y los lejanos se acercan a medias.
+- **Regeneración:** cada muerte trae reemplazos lejos del jugador: uno más por cada 5 minutos (tope de 40 vivos).
+- **Dificultad:** Fácil, Medio, Difícil e Insano.
+- **Casilleros:** 15 más por partida, al azar. Si te ven entrar, te sacan; si no, buscan 10 segundos y se van.
+- **Baterías:** linterna, 3 min por barra; visión nocturna, 7 min y se recarga junto con la linterna. La visión nocturna alcanza 10.8 m (6 personajes).
+- **Mando:** navegación libre en el diario, stick derecho para desplazar, A para editar ajustes, y B ya no agacha al cerrar menús.
+- **Táctil:** palanca, mirar arrastrando y botones.
+- Las partidas de la v0.2 no se cargan en la v0.3.
+
+## Compilar
+
+```
+cd apps/windows && npm install && npm run dist     # dist/windows/*.exe
+node apps/android/build.js                         # dist/android/*.apk (necesita SDK de Android y JDK 17+)
+```
 
 ## Cambios de la versión 0.2
 
@@ -43,6 +67,10 @@ y abre http://localhost:8137. Abrir `index.html` directamente también suele fun
 | `js/items.js` | Objetos, iconos, inventario, recetas |
 | `js/audio.js` | Sonido procedural |
 | `js/world.js` | Mapa de la planta baja |
+| `js/weather.js` | Lluvia, truenos y neblina |
+| `js/touch.js` | Controles táctiles |
 | `js/actors.js` | Jugador, modelo en mano, prisionero |
 | `js/ui.js` | HUD, inventario, diario |
 | `js/game.js` | Entrada, bucle de juego, combate, guardado |
+| `apps/` | Envoltorios de Windows (Electron) y Android (WebView) |
+| `lib/` | Three.js y fuentes (licencias en `lib/LICENCIAS.md`) |

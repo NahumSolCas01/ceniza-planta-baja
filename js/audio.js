@@ -1,7 +1,7 @@
 'use strict';
 // Audio procedural con WebAudio: ambiente, persecución, latidos y efectos posicionales.
 (function () {
-  let ctx = null, master, music, sfx, chaseG, noiseB;
+  let ctx = null, master, music, sfx, chaseG, noiseB, rainG, rainF;
   const A = (G.A = { listener: { x: 0, z: 0, yaw: 0 } });
   A.init = function () {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
@@ -12,6 +12,7 @@
     const d = noiseB.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     A.vol(); ambient();
   };
+  document.addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
   A.vol = function () { if (!ctx) return; master.gain.value = G.S.master; music.gain.value = G.S.music; sfx.gain.value = G.S.sfx; };
   const now = () => ctx.currentTime;
   function osc(type, f) { const o = ctx.createOscillator(); o.type = type; o.frequency.value = f; return o; }
@@ -94,6 +95,8 @@
       case 'boost': tone({ type: 'sawtooth', f: 60, f2: 220, d: 0.7, vol: 0.25, lp: 900 }); break;
       case 'throw': burst({ ft: 'bandpass', f: 900, sweep: 300, q: 1, d: 0.2, vol: 0.25 }); break;
       case 'clank': burst({ ft: 'bandpass', f: 400 + Math.random() * 600, q: 12, d: 1.2, vol: 0.35, x, z, range: 60 }); break;
+      case 'gate': for (let i = 0; i < 4; i++) tone({ type: 'sawtooth', f: 310 - i * 30 + Math.random() * 40, f2: 180, a: 0.04, d: 0.35, vol: 0.12, lp: 1400, delay: i * 0.14, x, z }); burst({ ft: 'bandpass', f: 500, q: 6, d: 0.6, vol: 0.5, delay: 0.5, x, z }); break;
+      case 'thunder': { const v = 0.35 + 0.55 * (x || 0); burst({ f: 900, sweep: 90, a: 0.02, d: 0.5, vol: v }); burst({ f: 260, sweep: 45, a: 0.15, d: 3.4, vol: v }); burst({ f: 140, sweep: 40, a: 0.8, d: 4, vol: v * 0.8, delay: 0.7 }); break; }
       case 'drip': tone({ f: 1400, f2: 700, d: 0.08, vol: 0.06, x, z, range: 15 }); break;
     }
   };
@@ -105,6 +108,8 @@
     const n = noise(), bp = filt('bandpass', 300, 0.8), g = ctx.createGain(); g.gain.value = 0.05;
     const lfo = osc('sine', 0.07), lg = ctx.createGain(); lg.gain.value = 200; lfo.connect(lg); lg.connect(bp.frequency);
     n.connect(bp); bp.connect(g); g.connect(music); n.start(t); lfo.start(t);
+    // lluvia: de cerca suena a siseo; bajo techo, apagada y lejana
+    const rn = noise(); rainF = filt('lowpass', 900); rainG = ctx.createGain(); rainG.gain.value = 0; rn.connect(rainF); rainF.connect(rainG); rainG.connect(sfx); rn.start(t, 0.7);
     // capa de persecución
     chaseG = ctx.createGain(); chaseG.gain.value = 0; chaseG.connect(music);
     for (const f of [110, 116.5, 164.8]) {
@@ -113,6 +118,10 @@
       w.connect(b); b.connect(tg); tg.connect(chaseG); w.start(t); tr.start(t);
     }
   }
+  A.rain = function (out, dt) {
+    if (!ctx) return; const k = Math.min(1, dt * 3);
+    rainG.gain.value += ((out ? 0.2 : 0.1) - rainG.gain.value) * k; rainF.frequency.value += ((out ? 5200 : 520) - rainF.frequency.value) * k;
+  };
   let chaseLvl = 0, beatT = 0, ambT = 4;
   A.update = function (dt, chase, hp) {
     if (!ctx) return;
