@@ -1,12 +1,15 @@
 # Ceniza: planta baja
 
+## [▶ Jugar en el navegador](https://nahumsolcas01.github.io/ceniza-planta-baja/)
+
 Juego de terror en primera/tercera persona e isométrico, con estética de 32 bits, ambientado en una penitenciaría en ruinas. Inspirado en el tono de *Mad God* (Phil Tippett); historia, personajes y escenarios originales.
 
 ## Cómo jugar
 
 - **Windows:** descarga `Ceniza-v0.3.0-windows.exe` desde Releases y ábrelo; no se instala. F11 cambia la pantalla completa. No está firmado: Windows puede mostrar «Más información → Ejecutar de todas formas».
 - **Android 7 o posterior:** descarga `Ceniza-v0.3.0-android.apk` y permite instalar apps de esa fuente.
-- **Navegador:** es una página web estática y no necesita internet (Three.js y las fuentes vienen en `lib/`). Descarga el repositorio (Code → Download ZIP), descomprímelo y haz doble clic en `index.html`. No hace falta un servidor.
+- **Navegador, sin descargar nada:** abre https://nahumsolcas01.github.io/ceniza-planta-baja/. Se actualiza con cada cambio en `main`.
+- **Navegador, sin internet:** es una página web estática y no necesita internet (Three.js y las fuentes vienen en `lib/`). Descarga el repositorio (Code → Download ZIP), descomprímelo y haz doble clic en `index.html`. No hace falta un servidor.
 
   Si prefieres un servidor local, inícialo **dentro de la carpeta del juego**; si no, mostrará los archivos de la carpeta donde estés. `--bind 127.0.0.1` evita que otros equipos de la red lo vean:
 
