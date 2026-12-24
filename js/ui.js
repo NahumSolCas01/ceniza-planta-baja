@@ -45,7 +45,7 @@
       $('rec').style.visibility = Math.floor(G.time * 2) % 2 ? 'visible' : 'hidden';
     }
     $('lockov').style.display = P.hidden ? '' : 'none';
-    G.lockHint = !G.touch.on && G.state === 'play' && !G.ui && G.view !== 'iso' && !document.pointerLockElement;
+    G.lockHint = !G.touch.on && G.state === 'play' && !G.ui && G.view !== 'iso' && !document.pointerLockElement && !G.noLock;
     $('hint').style.display = G.lockHint ? '' : 'none';
     for (const l of logs) l.life -= dt;
     if (logs.length && logs[0].life <= 0) { logs = logs.filter((l) => l.life > 0); $('log').innerHTML = logs.map((l) => '<div>' + esc(l.t) + '</div>').join(''); }

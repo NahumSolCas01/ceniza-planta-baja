@@ -29,6 +29,11 @@
   const K = {}, KP = {};
   let mdx = 0, mdy = 0, mouseIso = { x: 0, y: 0, t: -9 }, mbtn = {}, mbp = {}, wheel = 0;
   const canvas = $('view');
+  // Si el navegador nunca deja capturar el ratón (p. ej. dentro de un marco), se mira moviéndolo y con los bordes
+  let everLocked = false; G.noLock = false;
+  const lockFail = () => { if (!everLocked) G.noLock = true; };
+  document.addEventListener('pointerlockerror', lockFail);
+  document.addEventListener('mouseleave', () => { mouseIso.x = 0; });
   addEventListener('keydown', (e) => {
     if ((G.ui === 'diary' || G.ui === 'screen') && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter', 'Space'].includes(e.code)) { e.preventDefault(); KP[e.code] = true; A.init(); return; }
     if (!e.repeat) KP[e.code] = true;
@@ -43,22 +48,23 @@
     A.init(); if (G.touch.on) return;
     mbtn[e.button] = true; mbp[e.button] = true;
     if (G.state === 'play' && !G.ui && G.view !== 'iso' && !document.pointerLockElement) {
-      try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(() => {}); } catch (err) {}
+      try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(lockFail); } catch (err) { lockFail(); }
     }
   });
   addEventListener('mouseup', (e) => { mbtn[e.button] = false; });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
   addEventListener('mousemove', (e) => {
-    if (document.pointerLockElement === canvas) { mdx += e.movementX; mdy += e.movementY; }
+    if (document.pointerLockElement === canvas || (G.noLock && G.state === 'play' && !G.ui && G.view !== 'iso' && !G.touch.on)) { mdx += e.movementX; mdy += e.movementY; }
     mouseIso = { x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1, t: G.time };
   });
   canvas.addEventListener('wheel', (e) => { wheel += Math.sign(e.deltaY); }, { passive: true });
-  document.addEventListener('pointerlockchange', () => { G.lockHint = !document.pointerLockElement && G.state === 'play' && !G.ui && G.view !== 'iso'; });
+  document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { everLocked = true; G.noLock = false; } G.lockHint = !document.pointerLockElement && G.state === 'play' && !G.ui && G.view !== 'iso'; });
 
   // Mando
   const pad = { b: [], prev: [], ax: [0, 0, 0, 0], on: false, bHeld: 0, bProne: false, runT: false, used: -9 };
   function pollPad() {
-    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find((g) => g && g.connected) : null;
+    // Dentro de un marco sin permiso de mando, getGamepads lanza un error: se juega sin mando
+    let gp = null; try { gp = [...navigator.getGamepads()].find((g) => g && g.connected); } catch (err) {}
     pad.prev = pad.b; pad.b = [];
     if (!gp) { pad.on = false; pad.ax = [0, 0, 0, 0]; return; }
     pad.on = true;
@@ -848,6 +854,7 @@
   function tick(dt) {
     const P = G.P;
     P.aiming = !!(mbtn[2] || pad.b[6] || T.aim);
+    if (G.noLock && !G.ui && G.view !== 'iso' && Math.abs(mouseIso.x) > 0.85) mdx += Math.sign(mouseIso.x) * 700 * dt;
     mdx += T.dx; mdy += T.dy; T.dx = T.dy = 0;
     updatePlayer(dt);
     // Acciones

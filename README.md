@@ -6,13 +6,16 @@ Juego de terror en primera/tercera persona e isométrico, con estética de 32 bi
 
 - **Windows:** descarga `Ceniza-v0.3.0-windows.exe` desde Releases y ábrelo; no se instala. F11 cambia la pantalla completa. No está firmado: Windows puede mostrar «Más información → Ejecutar de todas formas».
 - **Android 7 o posterior:** descarga `Ceniza-v0.3.0-android.apk` y permite instalar apps de esa fuente.
-- **Navegador:** es una página web estática y no necesita internet (Three.js y las fuentes vienen en `lib/`). Sírvela con cualquier servidor local:
+- **Navegador:** es una página web estática y no necesita internet (Three.js y las fuentes vienen en `lib/`). Descarga el repositorio (Code → Download ZIP), descomprímelo y haz doble clic en `index.html`. No hace falta un servidor.
+
+  Si prefieres un servidor local, inícialo **dentro de la carpeta del juego**; si no, mostrará los archivos de la carpeta donde estés. `--bind 127.0.0.1` evita que otros equipos de la red lo vean:
 
 ```
-python -m http.server 8137
+cd ruta/a/ceniza-planta-baja
+python -m http.server 8137 --bind 127.0.0.1
 ```
 
-y abre http://localhost:8137. Abrir `index.html` directamente también suele funcionar.
+y abre http://localhost:8137.
 
 ## Cambios de la versión 0.3 (Beta 3)
 
