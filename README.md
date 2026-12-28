@@ -6,8 +6,8 @@ Juego de terror en primera/tercera persona e isométrico, con estética de 32 bi
 
 ## Cómo jugar
 
-- **Windows:** descarga `Ceniza-v0.3.0-windows.exe` desde Releases y ábrelo; no se instala. F11 cambia la pantalla completa. No está firmado: Windows puede mostrar «Más información → Ejecutar de todas formas».
-- **Android 7 o posterior:** descarga `Ceniza-v0.3.0-android.apk` y permite instalar apps de esa fuente.
+- **Windows:** descarga `Ceniza-v0.4.0-windows.exe` desde Releases y ábrelo; no se instala. F11 cambia la pantalla completa. No está firmado: Windows puede mostrar «Más información → Ejecutar de todas formas».
+- **Android 7 o posterior:** descarga `Ceniza-v0.4.0-android.apk` y permite instalar apps de esa fuente.
 - **Navegador, sin descargar nada:** abre https://nahumsolcas01.github.io/ceniza-planta-baja/. Se actualiza con cada cambio en `main`.
 - **Navegador, sin internet:** es una página web estática y no necesita internet (Three.js y las fuentes vienen en `lib/`). Descarga el repositorio (Code → Download ZIP), descomprímelo y haz doble clic en `index.html`. No hace falta un servidor.
 
@@ -19,6 +19,22 @@ python -m http.server 8137 --bind 127.0.0.1
 ```
 
 y abre http://localhost:8137.
+
+## Cambios de la versión 0.4 (Beta 4)
+
+- **Combate:** el daño que recibes es (daño del rival / armadura) × 2 en Fácil, × 4 en Medio, × 6 en Difícil y × 8 en Insano. Atacan cada 3, 2, 1 y 0.5 segundos.
+- **Enemigos:** 13 al inicio (antes 10), nunca en el salón, el vestíbulo, el patio frontal ni el estacionamiento hasta que cae el primero. Llega uno más por muerte cada 3 minutos (5 en Fácil). Modelo nuevo, más enfermo.
+- **Objetos:** 15 % más de materiales y de munición.
+- **Mapa:** más mobiliario y letreros en patio frontal, estacionamiento, vestíbulo y salón; patio de reclusos con gradas, pista de atletismo, bebederos y mancuernas.
+- **Techos caídos:** ahora son sólidos.
+- **Rejas:** chapa y travesaños del color de su llave, también en el mapa.
+- **Armadura:** se fabrica en una mesa de trabajo (hay cuatro, marcadas con T en el mapa).
+- **Ayudas:** pantalla con lo básico al empezar, consejos durante la partida (se apagan en Configuración) y un aviso sobre los internos en el camino de entrada. Las notas brillan.
+- **Lluvia:** el sonido se apaga poco a poco al entrar y se oye por los huecos del techo.
+- **Isométrica:** se corre en cualquier dirección, el cursor sobre la cabeza cuenta como golpe a la cabeza, los objetos se ven más grandes y los enemigos detrás de un muro no se dibujan.
+- **Correcciones:** salir del casillero, texto encimado en Historia, notas flotando y abrir rejas de lado.
+- **Modo espectador:** en el menú principal, con clave.
+- Las partidas de la v0.3 se pueden cargar.
 
 ## Cambios de la versión 0.3 (Beta 3)
 
@@ -73,6 +89,7 @@ node apps/android/build.js                         # dist/android/*.apk (necesit
 | `js/items.js` | Objetos, iconos, inventario, recetas |
 | `js/audio.js` | Sonido procedural |
 | `js/world.js` | Mapa de la planta baja |
+| `js/decor.js` | Mobiliario y letreros |
 | `js/weather.js` | Lluvia, truenos y neblina |
 | `js/touch.js` | Controles táctiles |
 | `js/actors.js` | Jugador, modelo en mano, prisionero |

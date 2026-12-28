@@ -208,7 +208,7 @@
 
   function pMap() {
     const o = G.OBJ[G.F.obj];
-    return `<div class="mapwrap"><canvas id="map" width="640" height="1072"></canvas><div class="mapleg"><p><b>Planta baja</b></p><p>▲ tú</p><p>◯ objetivo</p><p>✕ cerrado con llave</p><p class="dim">Los cuartos sin visitar aparecen rayados. El norte está arriba: patio de reclusos; al sur, la entrada.</p>${o ? '<p class="warn">Objetivo: ' + esc(o.t) + '</p>' : ''}</div></div>`;
+    return `<div class="mapwrap"><canvas id="map" width="640" height="1072"></canvas><div class="mapleg"><p><b>Planta baja</b></p><p>▲ tú</p><p>◯ objetivo</p><p>✕ cerrado (del color de su llave)</p><p>T mesa de trabajo</p><p class="dim">Los cuartos sin visitar aparecen rayados. El norte está arriba: patio de reclusos; al sur, la entrada.</p>${o ? '<p class="warn">Objetivo: ' + esc(o.t) + '</p>' : ''}</div></div>`;
   }
   function drawMap() {
     const cv = $('map'), x = cv.getContext('2d'), W = cv.width, H = cv.height;
@@ -238,8 +238,10 @@
       for (const [g0, g1] of gaps) { if (g0 > cur) seg(cur, g0); cur = Math.max(cur, g1); }
       if (cur < end) seg(cur, end);
     }
-    x.strokeStyle = '#7a1810'; x.lineWidth = 3;
-    for (const d of G.inter) if (d.type === 'door' && d.px && !G.F.unlocked.has(d.id)) { const [cx, cy] = P(d.px, d.py); x.beginPath(); x.moveTo(cx - 7, cy - 7); x.lineTo(cx + 7, cy + 7); x.moveTo(cx + 7, cy - 7); x.lineTo(cx - 7, cy + 7); x.stroke(); }
+    // La ✕ lleva el color de la llave que abre
+    const X2 = (d, c, w) => { const [cx, cy] = P(d.px, d.py); x.strokeStyle = c; x.lineWidth = w; x.beginPath(); x.moveTo(cx - 7, cy - 7); x.lineTo(cx + 7, cy + 7); x.moveTo(cx + 7, cy - 7); x.lineTo(cx - 7, cy + 7); x.stroke(); };
+    for (const d of G.inter) if (d.type === 'door' && d.px && !G.F.unlocked.has(d.id)) { X2(d, '#1b120b', 7); X2(d, (d.need && I[d.need].tag) || '#8a8a80', 4); }
+    for (const b of G.inter) if (b.type === 'bench' && G.F.visited.has((G.roomAt(b.x, b.z) || {}).id)) { const [cx, cy] = P(b.px, b.py); x.fillStyle = '#1b120b'; x.fillRect(cx - 8, cy - 8, 16, 16); x.fillStyle = '#d29a3a'; x.font = '14px "Special Elite", monospace'; x.textAlign = 'center'; x.fillText('T', cx, cy + 5); }
     const o = G.OBJ[G.F.obj];
     if (o && o.room) { const r = G.ROOMS.find((q) => q.id === o.room), [cx, cy] = P((r.px[0] + r.px[2]) / 2, (r.px[1] + r.px[3]) / 2); x.strokeStyle = '#7a1810'; x.lineWidth = 2; x.beginPath(); x.ellipse(cx, cy, Math.max(26, (r.px[2] - r.px[0]) * s * 0.42), Math.max(18, (r.px[3] - r.px[1]) * s * 0.42), 0, 0, 6.29); x.stroke(); }
     const p = G.P, [px, py] = P(G.toPX(p.x), G.toPY(p.z)), f = p.face;
@@ -254,8 +256,8 @@
   }
   UI.drawMap = () => { if (G.ui === 'diary' && UI.tab === 0) drawMap(); };
   function pStory() {
-    return `<p>${esc(G.INTRO)}</p><ol class="objs">${G.OBJ.map((o, i) => `<li class="${i < G.F.obj ? 'done' : i === G.F.obj ? 'cur' : 'todo'}">${i <= G.F.obj ? esc(o.t) : '…'}</li>`).join('')}</ol>
-      <p class="dim">Documentos encontrados: ${G.F.docs.size} de ${Object.keys(G.DOCS).length}. Prisioneros abatidos: ${G.F.kills}. Dificultad: ${G.diff().n}. Por cada uno que cae llegan ${1 + Math.floor(G.time / 300)}.</p>`;
+    return `<p>${esc(G.INTRO)}</p><ol class="objs">${G.OBJ.map((o, i) => `<li class="${i < G.F.obj ? 'done' : i === G.F.obj ? 'now' : 'todo'}">${i <= G.F.obj ? esc(o.t) : '…'}</li>`).join('')}</ol>
+      <p class="dim">Documentos encontrados: ${G.F.docs.size} de ${Object.keys(G.DOCS).length}. Prisioneros abatidos: ${G.F.kills}. Dificultad: ${G.diff().n}. Por cada uno que cae ${G.waveN() === 1 ? 'llega 1' : 'llegan ' + G.waveN()}.</p>`;
   }
   let reading = null;
   function pDocs() {
@@ -285,7 +287,7 @@
   const CFG = [
     ['Audio', [['master', 'Volumen general', 0, 1, 0.05], ['music', 'Ambiente y música', 0, 1, 0.05], ['sfx', 'Efectos', 0, 1, 0.05]]],
     ['Gráficos', [['res', 'Resolución interna', [180, 240, 360, 480]], ['jitter', 'Temblor de vértices (32 bits)'], ['dither', 'Tramado de color'], ['fog', 'Distancia de niebla', 0.6, 1.6, 0.05]]],
-    ['Visibilidad', [['bright', 'Brillo', 0.6, 2, 0.05], ['gamma', 'Gamma', 0.7, 1.8, 0.05], ['fov', 'Campo de visión', 55, 100, 1], ['hud', 'Mostrar HUD'], ['cross', 'Mostrar mira']]],
+    ['Visibilidad', [['bright', 'Brillo', 0.6, 2, 0.05], ['gamma', 'Gamma', 0.7, 1.8, 0.05], ['fov', 'Campo de visión', 55, 100, 1], ['hud', 'Mostrar HUD'], ['cross', 'Mostrar mira'], ['tips', 'Consejos durante la partida']]],
     ['Controles', [['sens', 'Sensibilidad del ratón', 0.2, 3, 0.05], ['pad', 'Sensibilidad del mando', 0.2, 3, 0.05], ['tsens', 'Sensibilidad táctil', 0.2, 3, 0.05], ['touch', 'Botones táctiles en pantalla'], ['invY', 'Invertir eje vertical']]],
   ];
   function pCfg() {
@@ -307,7 +309,7 @@
   const CONTROLS = `<table class="ctl"><thead><tr><th>Acción</th><th>Teclado y ratón</th><th>Mando</th><th>Táctil</th></tr></thead><tbody>${[
     ['Moverse / mirar', 'WASD / ratón (o flechas)', 'Stick izq. / stick der.', 'Lado izquierdo / arrastrar lado derecho'], ['Saltar', 'Espacio', 'A', 'Saltar'], ['Correr', 'Shift', 'L3 (clic stick izq.)', 'Empujar la palanca hasta el borde'],
     ['Agacharse / caminar en cuclillas', 'C', 'B (toque)', 'Agachar (toque)'], ['Tirarse al piso / arrastrarse', 'Z', 'B (mantener)', 'Agachar (mantener)'], ['Atacar (cuchillo, puño, disparo)', 'Clic izquierdo', 'RT', 'Atacar'],
-    ['Apuntar (a la cabeza en isométrica)', 'Clic derecho', 'LT', 'Apuntar (se queda puesto)'], ['Linterna', 'F', 'LB', 'Luz'], ['Encendedor', 'G', 'RB', 'Fuego'], ['Equipar cámara', 'Q', 'Cruceta ↑', 'Cámara'], ['Visión nocturna', 'N', 'Cruceta ↓', 'Nocturna'],
+    ['Apuntar (a la cabeza en isométrica)', 'Clic derecho, o el cursor sobre la cabeza', 'LT', 'Apuntar (se queda puesto)'], ['Linterna', 'F', 'LB', 'Luz'], ['Encendedor', 'G', 'RB', 'Fuego'], ['Equipar cámara', 'Q', 'Cruceta ↑', 'Cámara'], ['Visión nocturna', 'N', 'Cruceta ↓', 'Nocturna'],
     ['Lanzar objeto', 'T', 'Cruceta ←', 'Lanzar'], ['Cambiar arma', '1 2 3 4 / rueda', 'Cruceta →', 'Arma'], ['Interactuar / recargar arma', 'E / R', 'X', 'Usar / Recargar'], ['Recargar linterna y cámara (2 pilas)', 'F con la linterna vacía, o desde el inventario', 'LB con la linterna vacía', 'Luz, o desde el inventario'], ['Curación rápida', 'H', '—', 'Curar'],
     ['Inventario', 'Tab o I', 'Y', 'Maleta'], ['Mapa', 'M', 'Back / View', 'Diario'], ['Diario', 'J o Esc', 'Start / Menu', 'Diario'], ['Cambiar cámara', 'V', 'R3 (clic stick der.)', 'Vista'],
   ].map((r) => '<tr>' + r.map((c) => '<td>' + c + '</td>').join('') + '</tr>').join('')}</tbody></table>`;
@@ -324,11 +326,11 @@
   }
   function pCraft() {
     const P = G.P;
-    return '<p class="dim">Combina materiales para fabricar armas, munición y piezas de armadura. La armadura total va de 0 a 10. Los materiales escasean: no alcanza para fabricarlo todo.</p><div class="craft">' + G.RECIPES.map((r, i) => {
+    return `<p class="dim">Combina materiales para fabricar armas, munición y piezas de armadura. La armadura se arma solo en una mesa de trabajo (T en el mapa)${G.nearBench() ? ': <b>estás en una</b>' : ''}. Va de 0 a 10. Los materiales escasean: no alcanza para fabricarlo todo.</p><div class="craft">` + G.RECIPES.map((r, i) => {
       let ok = true; const miss = [];
       const chips = Object.entries(r.req).map(([id, q]) => { const have = Inv.count(id), en = have >= q; if (!en) { ok = false; miss.push(I[id].n + ' (' + (q - have) + ')'); } return `<li class="${en ? 'ok' : 'no'}"><img src="${G.icons[id].url}" alt=""><span>${esc(I[id].n)}</span><b>${have}/${q}</b></li>`; }).join('');
       let note = '';
-      if (r.armor) { const cur = P.armor[r.armor[0]]; if (cur >= r.armor[1]) { ok = false; note = 'Ya lo tienes'; } else if (r.needs && P.armor[r.needs[0]] < r.needs[1]) { ok = false; note = 'Primero: Peto reforzado'; } }
+      if (r.armor) { const cur = P.armor[r.armor[0]]; if (cur >= r.armor[1]) { ok = false; note = 'Ya lo tienes'; } else if (r.needs && P.armor[r.needs[0]] < r.needs[1]) { ok = false; note = 'Primero: Peto reforzado'; } else if (ok && !G.nearBench()) { ok = false; note = 'Ve a una mesa de trabajo'; } }
       if (r.give && I[r.give[0]].wep && Inv.has(r.give[0])) { ok = false; note = 'Ya la tienes'; }
       const eff = r.armor ? `${r.armor[0] === 'pantalon' ? 'pantalón' : r.armor[0]} → ${r.armor[1]} pts` : r.give ? I[r.give[0]].d : '';
       return `<div class="rc${ok ? ' can' : ''}"><div class="art"><img src="${G.recipeArt(r)}" alt=""></div><div class="rn"><b>${esc(r.n)}</b><small>${r.kind}</small></div><p class="eff">${esc(eff)}</p><p class="mt">Materiales</p><ul class="mats">${chips}</ul><button data-craft="${i}" class="${ok ? '' : 'off'}" data-why="${esc(note || 'Te falta: ' + miss.join(', '))}">${note || (ok ? 'Fabricar' : 'Faltan materiales')}</button></div>`;
@@ -378,7 +380,7 @@
   };
 
   // ---------- Pantallas (título, intro, muerte, final) ----------
-  UI.screen = function (html) { $('screen').innerHTML = html; UI.open('screen'); $('hud').style.display = 'none'; $('camov').style.display = 'none'; $('lockov').style.display = 'none'; };
+  UI.screen = function (html) { $('screen').innerHTML = html; UI.open('screen'); $('hud').style.display = 'none'; $('camov').style.display = 'none'; $('lockov').style.display = 'none'; $('tip').classList.remove('on'); };
   UI.slotButtons = function () {
     return [1, 2, 3].map((i) => { const s = G.readSlot(i); return `<button data-l="${i}" ${s ? '' : 'disabled'}>Página ${i}${s ? ' · ' + esc(s.room || '') : ' · vacía'}</button>`; }).join('');
   };

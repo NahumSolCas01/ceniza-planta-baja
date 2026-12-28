@@ -4,7 +4,7 @@
   const G = (window.G = {});
 
   // ---------- Ajustes ----------
-  const DEF = { master: 0.8, music: 0.6, sfx: 0.9, res: 240, jitter: true, dither: true, fog: 1, bright: 1.3, gamma: 1, fov: 72, hud: true, cross: true, sens: 1, invY: false, pad: 1, tsens: 1, touch: true };
+  const DEF = { master: 0.8, music: 0.6, sfx: 0.9, res: 240, jitter: true, dither: true, fog: 1, bright: 1.3, gamma: 1, fov: 72, hud: true, cross: true, sens: 1, invY: false, pad: 1, tsens: 1, touch: true, tips: true };
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem('ceniza.cfg') || '{}'); } catch (e) {}
   G.S = Object.assign({}, DEF, saved);
@@ -89,6 +89,14 @@
   T.court = ct(64, 20, (x, s, r) => { fill(x, s, () => { const v = n(r, 12); return [112 + v, 58 + v * 0.7, 34 + v * 0.5]; }); cracks(x, s, r, 6); streaks(x, s, r, 6, 0.2); });
   T.track = ct(32, 21, (x, s, r) => { fill(x, s, () => { const v = n(r, 12); return [138 + v, 106 + v, 66 + v]; }); });
   T.flesh = ct(32, 22, (x, s, r) => { fill(x, s, (i, j) => { const v = n(r, 10) + Math.sin(i * 0.9) * Math.cos(j * 0.7) * 8; return [158 + v, 146 + v, 120 + v]; }); for (let k = 0; k < 8; k++) { x.fillStyle = 'rgba(80,90,110,.35)'; x.fillRect((r() * s) | 0, (r() * s) | 0, 1, 3 + (r() * 5) | 0); } });
+  // Piel enferma: pálida y verdosa, con venas, moretones y llagas
+  T.sick = ct(64, 52, (x, s, r) => {
+    fill(x, s, (i, j) => { const v = n(r, 9) + Math.sin(i * 0.4) * Math.cos(j * 0.3) * 9; return [128 + v, 134 + v, 98 + v]; });
+    for (let k = 0; k < 9; k++) { const a = r() * s, b = r() * s, R = 3 + r() * 7; for (let q = 0; q < R * 14; q++) { const t = r() * 6.28, d = Math.sqrt(r()) * R; x.fillStyle = `rgba(${70 + r() * 30},${40 + r() * 20},${78 + r() * 25},.4)`; x.fillRect((a + Math.cos(t) * d) | 0, (b + Math.sin(t) * d) | 0, 1, 1); } }
+    x.strokeStyle = 'rgba(58,66,96,.75)'; for (let k = 0; k < 11; k++) { let a = r() * s, b = r() * s; x.beginPath(); x.moveTo(a, b); for (let q = 0; q < 6; q++) { a += n(r, 5); b += r() * 6; x.lineTo(a, b); } x.stroke(); }
+    for (let k = 0; k < 16; k++) { const a = (r() * s) | 0, b = (r() * s) | 0; x.fillStyle = '#6e1c14'; x.fillRect(a, b, 4, 3); x.fillStyle = '#b8a238'; x.fillRect(a + 1, b + 1, 2, 1); }
+  });
+  T.gown = ct(64, 53, (x, s, r) => { fill(x, s, (i, j) => { const v = n(r, 9) - (i % 9 === 0 ? 12 : 0); return [138 + v, 92 + v, 92 + v]; }); streaks(x, s, r, 16, 0.4); for (let k = 0; k < 7; k++) { const a = r() * s, b = r() * s, R = 3 + r() * 8, c = r() < 0.6 ? '86,16,10' : '120,112,40'; for (let q = 0; q < R * 16; q++) { const t = r() * 6.28, d = Math.sqrt(r()) * R; x.fillStyle = `rgba(${c},.5)`; x.fillRect((a + Math.cos(t) * d) | 0, (b + Math.sin(t) * d) | 0, 1, 1 + ((r() * 3) | 0)); } } });
   T.pink = ct(32, 23, (x, s, r) => { fill(x, s, (i, j) => { const v = n(r, 12) - (j % 8 === 0 ? 14 : 0); return [146 + v, 92 + v, 96 + v]; }); streaks(x, s, r, 8, 0.3); });
   T.cloth = ct(32, 24, (x, s, r) => { fill(x, s, (i, j) => { const v = n(r, 6) + ((i + j) % 4 === 0 ? 4 : 0); return [56 + v, 54 + v, 50 + v]; }); });
   T.olive = ct(32, 25, (x, s, r) => { fill(x, s, () => { const v = n(r, 8); return [62 + v, 58 + v, 42 + v]; }); });
@@ -176,7 +184,7 @@ float fn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fh(i)
     m.customProgramCacheKey = () => (plain ? 'floorp' : 'floor');
     return m;
   }
-  G.psx = psx;
+  G.psx = psx; G.floorMat = floorMat;
   function mat(tex, o, clip) {
     const m = psx(new THREE.MeshPhongMaterial(Object.assign({ map: tex, shininess: 0, specular: 0 }, o || {})));
     if (clip !== false) { G.clipMats.push(m); m.side = THREE.DoubleSide; }

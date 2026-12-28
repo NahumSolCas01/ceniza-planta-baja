@@ -60,7 +60,7 @@
   let shown = false;
   G.updateTouch = function () {
     if (T.on && !G.S.touch) disable();
-    const on = T.on && G.state === 'play' && !G.ui;
+    const on = T.on && (G.state === 'play' || G.state === 'spec') && !G.ui; root.classList.toggle('spec', G.state === 'spec');
     if (on !== shown) { shown = on; root.classList.toggle('hide', !on); document.body.classList.toggle('playing', on); if (!on) reset(); else document.documentElement.style.setProperty('--tbh', q('inv').offsetHeight + 'px'); }
     if (!on) return;
     const P = G.P; lit.aim.classList.toggle('lit', T.aim); lit.flash.classList.toggle('lit', P.flash); lit.lighter.classList.toggle('lit', P.lighter); lit.cam.classList.toggle('lit', P.camOn); lit.nv.classList.toggle('lit', P.nv);

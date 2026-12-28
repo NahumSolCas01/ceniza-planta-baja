@@ -14,6 +14,14 @@
   };
   G.openSky = (x, z) => { const k = G.cell(x, z); return k < 0 || G.sky[k] === 1; };
 
+  // Qué tan abierto está el lugar: 1 al aire libre, 0 en medio del edificio. Baja poco a poco al alejarse de un hueco o de la salida.
+  let open = 1, openT = 0;
+  G.openness = function (x, z) {
+    const room = G.roomAt(x, z); if (!room || room.out) return 1; if (G.openSky(x, z)) return 0.85;
+    let near = 13, hits = 0; for (let a = 0; a < 16; a++) for (let d = 1.5; d <= 12; d += 1.5) if (G.openSky(x + Math.cos(a * 0.3927) * d, z + Math.sin(a * 0.3927) * d)) { hits++; near = Math.min(near, d); }
+    return Math.min(0.75, 0.55 * Math.max(0, 1 - near / 13) + 0.9 * (hits / 128));
+  };
+  G.weather.show = (b) => { drops.visible = b; if (!b) for (const m of mist) m.s.visible = false; };
   G.initWeather = function () {
     pos = new Float32Array(N * 6); st = new Float32Array(N * 4);
     for (let i = 0; i < N; i++) { st[i * 4] = Math.random() * 2 * R; st[i * 4 + 1] = Math.random() * TOP; st[i * 4 + 2] = Math.random() * 2 * R; st[i * 4 + 3] = 13 + Math.random() * 6; }
@@ -62,7 +70,7 @@
     col.lerp(nv ? colNv : out ? colOut : colIn, k); tmp.copy(col).lerp(colL, L * (out ? 0.55 : 0.1)); if (nv) tmp.copy(colNv);
     G.scene.fog.color.copy(tmp); G.scene.background.copy(tmp);
     G.fogU.value.set(cx, cz, 0, iso ? 1 : 0);
-    G.A.rain(out || G.openSky(cx, cz), dt);
+    if ((openT -= dt) <= 0) { openT = 0.25; open = G.openness(cx, cz); } G.A.rain(open, dt);
   };
   G.strike = () => { flashT = 0; };
 })();

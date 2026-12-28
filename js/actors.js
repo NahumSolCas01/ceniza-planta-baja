@@ -5,7 +5,7 @@
   const am = (tex, o) => G.mat(tex, o, false);
   const MA = {
     cloth: am(T.cloth), olive: am(T.olive), black: am(null, { color: 0x2e2b27 }), lens: am(null, { color: 0x3a2a10, emissive: 0x6a4a18 }),
-    steel: am(T.metal), flesh: am(T.flesh), pink: am(T.pink), mouth: am(null, { color: 0x2a0a06 }), teeth: am(null, { color: 0x9a8a50 }),
+    steel: am(T.metal), flesh: am(T.sick), pink: am(T.gown), band: am(T.cloth, { color: 0xffe8c0 }), sore: am(null, { color: 0x6e1c14 }), pus: am(null, { color: 0x9a8a3a }), blind: am(null, { color: 0xb8b48a, emissive: 0x5a5836 }), mouth: am(null, { color: 0x2a0a06 }), teeth: am(null, { color: 0x9a8a50 }),
     eye: am(null, { color: 0x080404, emissive: 0x200404 }), wood: am(T.wood), bell: am(null, { color: 0x8a7030, emissive: 0x201808 }), blood: G.fogMat(new THREE.MeshBasicMaterial({ color: 0x5a0a06 })),
   };
   const box = (w, h, d) => G.boxGeo(w, h, d, 0.5);
@@ -110,32 +110,49 @@
   };
 
   // ---------- Prisionero ----------
-  function buildPrisoner() {
-    const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-    part(cyl(0.3, 0.55, 1.25, 7), MA.pink, 0, 0.7, 0, body);
-    part(cyl(0.34, 0.3, 0.25, 7), MA.pink, 0, 1.38, 0, body);
-    const leg = (sx) => { const g = new THREE.Group(); g.position.set(sx * 0.15, 0.25, 0); body.add(g); part(box(0.13, 0.3, 0.14), MA.flesh, 0, -0.1, 0, g); return g; };
+  // Interno enfermo: alto, encorvado y en los huesos, con la bata rasgada, vendas, tumores y la mandíbula suelta. Cada uno sale distinto.
+  function buildPrisoner(id) {
+    const r = G.rng(id * 977 + 31), side = r() < 0.5 ? -1 : 1, root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+    const ball = (R, m, x, y, z, p, sx, sy, sz) => { const b = part(new THREE.SphereGeometry(R, 7, 5), m, x, y, z, p); b.scale.set(sx || 1, sy || 1, sz || 1); return b; };
+    root.scale.set(0.94 + r() * 0.12, 0.97 + r() * 0.06, 0.94 + r() * 0.12);
+    const leg = (sx) => {
+      const g = new THREE.Group(); g.position.set(sx * 0.11, 0.86, 0); body.add(g);
+      part(box(0.1, 0.42, 0.11), MA.flesh, 0, -0.2, 0, g); ball(0.07, MA.flesh, 0, -0.42, -0.01, g); part(box(0.075, 0.38, 0.08), MA.flesh, 0, -0.62, 0.01, g); part(box(0.1, 0.06, 0.24), MA.flesh, 0, -0.83, -0.05, g);
+      if (sx === side) part(box(0.1, 0.16, 0.105), MA.band, 0, -0.62, 0.01, g); else ball(0.035, MA.sore, 0.03, -0.55, -0.04, g);
+      return g;
+    };
     const legL = leg(-1), legR = leg(1);
+    // bata rasgada, abierta al frente
+    part(cyl(0.2, 0.27, 0.62, 7), MA.pink, 0, 0.98, 0.01, body);
+    for (let i = 0; i < 7; i++) { const a = i * 0.9 + r(), h = 0.1 + r() * 0.24, s = part(box(0.11, h, 0.02), MA.pink, Math.sin(a) * 0.25, 0.68 - h / 2, Math.cos(a) * 0.25, body); s.rotation.y = a; }
+    const chest = new THREE.Group(); chest.position.set(0, 1.26, 0.02); chest.rotation.x = 0.2; body.add(chest);
+    part(cyl(0.23, 0.18, 0.34, 7), MA.pink, 0, 0.14, 0, chest); part(box(0.17, 0.32, 0.05), MA.flesh, 0, 0.12, -0.2, chest);
+    for (let i = 0; i < 4; i++) part(box(0.16, 0.014, 0.02), MA.mouth, 0, 0.02 + i * 0.065, -0.232, chest); // costillas
+    ball(0.15, MA.flesh, side * 0.05, 0.3, 0.12, chest, 1.2, 0.8, 1); for (let i = 0; i < 4; i++) ball(0.03, MA.flesh, 0, 0.36 - i * 0.09, 0.2 + (i === 0 ? 0.03 : 0), chest); // joroba y vértebras
     const arm = (sx) => {
-      const g = new THREE.Group(); g.position.set(sx * 0.36, 1.38, 0); body.add(g);
-      part(box(0.15, 0.5, 0.16), MA.pink, 0, -0.25, 0, g);
-      part(box(0.1, 0.32, 0.1), MA.flesh, 0, -0.62, 0, g);
-      part(box(0.13, 0.13, 0.08), MA.flesh, 0, -0.82, 0, g);
+      const g = new THREE.Group(); g.position.set(sx * 0.27, 1.5, 0); body.add(g);
+      part(box(0.13, 0.17, 0.14), MA.pink, 0, -0.05, 0, g); part(box(0.075, 0.4, 0.08), MA.flesh, 0, -0.24, 0, g); ball(0.05, MA.flesh, 0, -0.44, 0, g); part(box(0.065, 0.38, 0.065), MA.flesh, 0, -0.63, 0, g); part(box(0.09, 0.1, 0.05), MA.flesh, 0, -0.86, 0, g);
+      for (let i = -1; i <= 1; i++) { const f = part(box(0.02, 0.17, 0.02), i ? MA.flesh : MA.sore, i * 0.034, -0.98, -0.02, g); f.rotation.x = 0.25; }
+      if (sx !== side) part(box(0.085, 0.2, 0.085), MA.band, 0, -0.62, 0, g); else for (let i = 0; i < 3; i++) ball(0.022 + r() * 0.015, i % 2 ? MA.pus : MA.sore, 0.03, -0.2 - i * 0.16, -0.035, g);
       return g;
     };
     const armL = arm(-1), armR = arm(1);
-    const head = new THREE.Group(); head.position.set(0, 1.5, 0); body.add(head);
-    part(cyl(0.1, 0.27, 0.62, 7), MA.flesh, 0, 0.3, 0, head); // cráneo alargado
-    part(box(0.36, 0.18, 0.3), MA.flesh, 0, 0.05, -0.02, head); // mandíbula
-    part(box(0.2, 0.05, 0.04), MA.mouth, 0, 0.04, -0.17, head);
-    part(box(0.16, 0.025, 0.03), MA.teeth, 0, 0.065, -0.175, head);
-    for (const x of [-0.08, 0.08]) part(box(0.05, 0.025, 0.03), MA.eye, x, 0.2, -0.17, head);
-    part(box(0.05, 0.08, 0.06), MA.flesh, 0, 0.13, -0.19, head);
-    part(cyl(0.08, 0.11, 0.2, 6), MA.pink, 0, 0.68, 0, head); // gorro
-    const bell = part(new THREE.SphereGeometry(0.035, 5, 3), MA.bell, 0, 0.83, 0, head);
+    const neck = part(cyl(0.05, 0.065, 0.2, 6), MA.flesh, 0, 1.6, -0.05, body); neck.rotation.x = 0.35;
+    const head = new THREE.Group(); head.position.set(0, 1.64, -0.09); body.add(head);
+    ball(0.15, MA.flesh, 0, 0.19, 0, head, 0.92, 1.2, 1.05); ball(0.13, MA.flesh, side * 0.03, 0.31, 0.12, head, 0.9, 0.95, 1.25); // cráneo estirado hacia atrás
+    for (let i = 0, n = 2 + ((r() * 3) | 0); i < n; i++) { const a = r() * 3 - 0.4; ball(0.035 + r() * 0.04, i % 2 ? MA.sore : MA.flesh, Math.cos(a) * 0.12, 0.2 + r() * 0.2, 0.02 + r() * 0.16, head); }
+    part(box(0.17, 0.05, 0.05), MA.flesh, 0, 0.25, -0.13, head); // ceño
+    for (const x of [-0.06, 0.06]) { part(box(0.075, 0.065, 0.03), MA.mouth, x, 0.2, -0.142, head); if (Math.sign(x) !== side || r() < 0.5) ball(0.02, MA.blind, x, 0.2, -0.155, head); }
+    part(box(0.035, 0.05, 0.03), MA.mouth, 0, 0.135, -0.15, head); // sin nariz
+    part(box(0.12, 0.13, 0.05), MA.mouth, 0, 0.035, -0.115, head); part(box(0.11, 0.022, 0.025), MA.teeth, 0, 0.095, -0.14, head);
+    const jaw = part(box(0.15, 0.045, 0.14), MA.flesh, side * 0.02, -0.05, -0.09, head); jaw.rotation.set(0.35, 0, side * 0.16); part(box(0.1, 0.022, 0.022), MA.teeth, side * 0.02, -0.02, -0.145, head); part(box(0.03, 0.15, 0.015), MA.sore, side * 0.04, -0.09, -0.16, head);
+    if (r() < 0.65) { const b = part(box(0.3, 0.06, 0.33), MA.band, 0, 0.3, 0.02, head); b.rotation.z = side * 0.3; }
+    part(cyl(0.085, 0.085, 0.03, 7), MA.black, 0, -0.07, 0.02, head); const bell = ball(0.035, MA.bell, 0, -0.12, -0.08, head); // cascabel al cuello
     return { root, body, legL, legR, armL, armR, head, bell };
   }
 
+  // Aviso antes del golpe: parte del intervalo entre ataques, no se suma
+  const windup = () => Math.min(0.7, G.diff().cd * 0.6);
   const ST = { patrol: 1.0, investigate: 1.5, chase: 2.85, search: 1.3, hunt: 1.9, leave: 2.0 };
   class Prisoner {
     constructor(id, x, z) {
@@ -143,7 +160,7 @@
       this.state = 'patrol'; this.face = Math.random() * 6.28; this.path = null; this.pi = 0; this.repath = 0;
       this.atkCd = 2; this.wind = 0; this.regenT = 30; this.lost = 0; this.searchT = 0; this.stun = 0;
       this.bellT = Math.random() * 3; this.groanT = 5 + Math.random() * 10; this.walkPh = 0; this.goal = null; this.seen = false; this.fall = 0;
-      this.m = buildPrisoner(); this.m.root.position.set(x, 0, z); G.scene.add(this.m.root);
+      this.m = buildPrisoner(id); this.m.root.position.set(x, 0, z); G.scene.add(this.m.root);
     }
     headPos() { return new THREE.Vector3(this.x, this.dead ? 0.3 : 1.82, this.z); }
     damage(d, head, from) {
@@ -223,14 +240,14 @@
       else if (this.wind > 0) {
         this.wind -= dt; this.face = Math.atan2(-dx, -dz);
         if (this.wind <= 0) {
-          this.atkCd = G.diff().cd;
+          this.atkCd = G.diff().cd - windup(); // de golpe a golpe pasa exactamente cd
           const reach = P.hidden ? 1.6 : 1.9;
           if (dist < reach && !P.dead && (P.hidden ? sees : !thru)) { G.hurtPlayer(10 * G.diff().e, this); G.A.play('punch', P.x, P.z); }
           else G.A.play('swing', this.x, this.z);
         }
       } else if (this.state === 'chase') {
         const tgt = sees ? (P.hidden ? { x: P.hidden.x, z: P.hidden.z } : { x: P.x, z: P.z }) : this.last;
-        if (dist < 1.45 && sees && !thru) { if (this.atkCd <= 0) { this.wind = 0.7; G.A.play('groan', this.x, this.z); } }
+        if (dist < 1.45 && sees && !thru) { if (this.atkCd <= 0) { this.wind = this.windMax = windup(); if (G.diff().cd >= 1 || Math.random() < 0.3) G.A.play('groan', this.x, this.z); } }
         else if (tgt) { moving = !this.moveTo(tgt.x, tgt.z, spd, dt) || moving; if (!moving && !sees) this.lost += dt * 3; moving = true; }
         if (!sees) { this.lost += dt; if (this.lost > 6) { this.state = 'search'; this.searchT = 9; this.goal = null; P.hiddenSeen.delete(this.id); } }
       } else if (this.state === 'hunt') {
@@ -245,11 +262,7 @@
       } else if (this.state === 'leave') {
         // Meta en otro cuarto al que sí pueda llegar (sin rejas cerradas de por medio)
         if (!this.goal) {
-          for (let i = 0, n = 0; i < 90 && n < 16 && !this.goal; i++) {
-            const g = randomNear(this.x, this.z, 26), r = g && G.roomAt(g.x, g.z);
-            if (!r || r === this.away || Math.hypot(g.x - this.x, g.z - this.z) < 6) continue;
-            n++; const p = G.findPath(this.x, this.z, g.x, g.z); if (p && !p.partial) { this.goal = g; this.path = p; this.pi = 1; this.repath = 3; }
-          }
+          this.goal = wayOut(this); this.path = null; this.repath = 0;
           if (!this.goal) this.goal = this.home;
         }
         this.tries -= dt; moving = true;
@@ -259,12 +272,13 @@
         if (!this.goal) { const c = this.last || this; this.goal = randomNear(c.x, c.z, 5); this.path = null; }
         if (this.goal) { if (this.moveTo(this.goal.x, this.goal.z, this.state === 'investigate' ? this.invSpd || spd : spd, dt)) { if (this.state === 'investigate') { this.state = 'search'; this.searchT = 6; this.last = this.goal; } this.goal = null; } moving = true; }
       } else {
-        if (!this.goal || Math.random() < 0.002) { this.goal = randomNear(this.home.x, this.home.z, 11); this.path = null; this.idle = 1 + Math.random() * 3; }
+        if (!this.goal || Math.random() < 0.002) { this.goal = randomNear(this.home.x, this.home.z, 11); if (this.goal && G.calm(this.goal.x, this.goal.z)) this.goal = null; this.path = null; this.idle = 1 + Math.random() * 3; }
         if (this.idle > 0) this.idle -= dt;
         else if (this.goal && this.moveTo(this.goal.x, this.goal.z, spd, dt)) this.goal = null;
         moving = this.idle <= 0;
       }
-      m.root.visible = dist < 45;
+      // En isométrica solo se dibuja a los que el jugador podría ver: detrás de un muro se oyen, pero no aparecen
+      if (G.view === 'iso' && dist < 45) { this.losT = (this.losT || 0) - dt; if (this.losT <= 0) { this.losT = 0.15; if (dist < 2.5 || G.los(P.x, P.z, this.x, this.z)) this.shown = 0.6; } this.shown = (this.shown || 0) - dt; m.root.visible = this.shown > 0; } else m.root.visible = dist < 45;
       // separación entre prisioneros
       for (const o of G.enemies) if (o !== this && !o.dead) { const ex = this.x - o.x, ez = this.z - o.z, d = Math.hypot(ex, ez); if (d < 0.7 && d > 0.01) { this.x += (ex / d) * (0.7 - d) * 0.5; this.z += (ez / d) * (0.7 - d) * 0.5; } }
       if (moving && this.bellT <= 0) { this.bellT = 1.6 + Math.random() * 2.5; G.A.play('bell', this.x, this.z); }
@@ -273,12 +287,26 @@
       const sw = moving ? Math.sin(this.walkPh) * 0.5 : 0;
       m.legL.rotation.x = sw; m.legR.rotation.x = -sw;
       m.armL.rotation.x = 0.3 - sw * 0.4; m.armR.rotation.x = 0.3 + sw * 0.4;
-      if (this.wind > 0) { m.armL.rotation.x = m.armR.rotation.x = 2.6 - (0.7 - this.wind) * 1.6; }
+      if (this.wind > 0) { m.armL.rotation.x = m.armR.rotation.x = 2.6 - (1 - this.wind / this.windMax) * 1.12; }
       m.body.rotation.x = this.state === 'chase' ? 0.18 : 0.08;
       m.body.position.y = Math.abs(Math.sin(this.walkPh)) * 0.05;
-      m.head.rotation.z = Math.sin(G.time * 1.3 + this.id) * 0.15;
+      m.body.rotation.z = moving ? Math.sin(this.walkPh) * 0.07 : 0; // cojea
+      const tw = Math.sin(G.time * 0.9 + this.id * 2.3) > 0.93 ? Math.sin(G.time * 47) * 0.22 : 0; // espasmos
+      m.head.rotation.z = Math.sin(G.time * 1.3 + this.id) * 0.15 + tw;
       m.root.position.set(this.x, 0, this.z); m.root.rotation.y = this.face;
     }
+  }
+  // Un punto al azar en otro cuarto, elegido entre todo lo que alcanza a pie con las rejas como están
+  function wayOut(e) {
+    const { NW, NH, NC, OX, OZ, blk } = G.nav, seen = new Uint8Array(NW * NH); let s = G.cell(e.x, e.z), q = [], pick = null, n = 0;
+    if (s < 0) return null; if (blk[s]) { const p = randomNear(e.x, e.z, 1.5); if (!p) return null; s = G.cell(p.x, p.z); }
+    seen[s] = 1; q.push(s);
+    for (let h = 0; h < q.length && h < 9000; h++) {
+      const k = q[h], i = k % NW, j = (k / NW) | 0, x = OX + (i + 0.5) * NC, z = OZ + (j + 0.5) * NC;
+      if (h % 5 === 0) { const r = G.roomAt(x, z); if (r && r !== e.away && Math.hypot(x - e.x, z - e.z) > 6 && Math.random() < 1 / ++n) pick = { x, z }; }
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b, m = J * NW + I; if (I >= 0 && J >= 0 && I < NW && J < NH && !seen[m] && !blk[m]) { seen[m] = 1; q.push(m); } }
+    }
+    return pick;
   }
   function randomNear(x, z, r) {
     for (let i = 0; i < 20; i++) { const a = Math.random() * 6.28, d = Math.random() * r, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (G.walkable(px, pz)) return { x: px, z: pz }; }

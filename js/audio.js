@@ -118,9 +118,11 @@
       w.connect(b); b.connect(tg); tg.connect(chaseG); w.start(t); tr.start(t);
     }
   }
-  A.rain = function (out, dt) {
-    if (!ctx) return; const k = Math.min(1, dt * 3);
-    rainG.gain.value += ((out ? 0.2 : 0.1) - rainG.gain.value) * k; rainF.frequency.value += ((out ? 5200 : 520) - rainF.frequency.value) * k;
+  // o: 0 en medio del edificio … 1 al aire libre. Volumen y brillo cambian de forma continua, sin corte en la puerta
+  A.rainMix = (o) => ({ g: 0.075 + 0.125 * o, f: 480 * Math.pow(5200 / 480, o) });
+  A.rain = function (o, dt) {
+    if (!ctx) return; const k = Math.min(1, dt * 1.6), m = A.rainMix(o);
+    rainG.gain.value += (m.g - rainG.gain.value) * k; rainF.frequency.value += (m.f - rainF.frequency.value) * k;
   };
   let chaseLvl = 0, beatT = 0, ambT = 4;
   A.update = function (dt, chase, hp) {
