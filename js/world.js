@@ -62,7 +62,7 @@
       const hole = o.ruin && !o.noHole && cl > 1.6 && h > 2.5 && R() < 0.16;
       mats.forEach((m, k) => {
         const off = (k - (mats.length - 1) / 2) * t * (o.flip ? -1 : 1);
-        const put = (c, len, hh, y0) => { if (len < 0.02 || hh < 0.02) return; if (horiz) G.box(c, z1 + off, len + 0.01, t, hh, m, { col: false, y0 }); else G.box(x1 + off, c, t, len + 0.01, hh, m, { col: false, y0 }); };
+        const put = (c, len, hh, y0) => { if (len < 0.02 || hh < 0.02) return; const me = horiz ? G.box(c, z1 + off, len + 0.01, t, hh, m, { col: false, y0 }) : G.box(x1 + off, c, t, len + 0.01, hh, m, { col: false, y0 }); if (m.userData.paint) G.paintUV(me, o.h); };
         if (hole) {
           const hw = Math.min(cl - 0.5, rr(0.7, 1.4)), hy0 = rr(0.7, 1.1), hy1 = Math.min(h - 0.3, hy0 + rr(0.8, 1.3));
           const side = (cl - hw) / 2;
@@ -70,8 +70,8 @@
           put(c0, hw, hy0, 0); put(c0, hw, h - hy1, hy1);
         } else put(c0, cl, h, 0);
       });
-      if (horiz) G.addCol(c0 - cl / 2, z1 - o.t / 2, c0 + cl / 2, z1 + o.t / 2, 0, h);
-      else G.addCol(x1 - o.t / 2, c0 - cl / 2, x1 + o.t / 2, c0 + cl / 2, 0, h);
+      if (horiz) G.addCol(c0 - cl / 2, z1 - o.t / 2, c0 + cl / 2, z1 + o.t / 2, -4, h);
+      else G.addCol(x1 - o.t / 2, c0 - cl / 2, x1 + o.t / 2, c0 + cl / 2, -4, h);
       if (ruin) {
         if (horiz) rebar(c0, h, z1, 2 + ((R() * 3) | 0)); else rebar(x1, h, c0, 2 + ((R() * 3) | 0));
         if (o.rubble !== false) {
@@ -84,13 +84,13 @@
   }
   function lintel(x, z, w, horiz, o) {
     const y0 = 2.35, h = o.h - y0; if (h <= 0.05) return;
-    const m = o.m || o.ms[o.ms.length - 1];
-    if (horiz) G.box(x, z, w, o.t, h, m, { y0, col: false }); else G.box(x, z, o.t, w, h, m, { y0, col: false });
+    const ms = o.ms || [o.m], t = o.t / ms.length;
+    ms.forEach((m, k) => { const off = (k - (ms.length - 1) / 2) * t * (o.flip ? -1 : 1), me = horiz ? G.box(x, z + off, w, t, h, m, { y0, col: false }) : G.box(x + off, z, t, w, h, m, { y0, col: false }); if (m.userData.paint) G.paintUV(me, o.h); });
   }
   const doors = [];
   const nearDoor = (x, z, r) => doors.some((d) => Math.abs(d.x - x) < r + d.w / 2 && Math.abs(d.z - z) < r + d.w / 2);
   // Rooms where auto-placed rubble must stay low (walkable) so corridors never get sealed
-  const lowRubble = (x, z) => { const r = G.roomAt(x, z); return !r || r.id.startsWith('pas') || r.id === 'ves' || r.id === 'sal' || r.id === 'esc'; };
+  const lowRubble = () => true;
   function wallH(a, b, py, gaps, o) {
     for (const [c, w] of gaps) doors.push({ x: X(c), z: Z(py), w: w / G.PXM });
     G.WALLS.push(['h', a, b, py, gaps, o.peri ? 1 : 0]);
@@ -194,7 +194,8 @@
     floor(514, 180, 807, 417, M.fConcOut, 0.03);
     floor(418, 1680, 748, 1700, M.fConcOut, 0.03);
     floor(495, 1700, 580, 1897, M.fConcOut, 0.03);
-    floor(580, 1700, 912, 1897, M.fAsph, 0.03);
+    floor(580, 1700, 748, 1897, M.fAsph, 0.03); floor(748, 1650, 1066, 1897, M.fAsph, 0.03); // estacionamiento ampliado hacia el este y el norte
+    G.forest(floor);
     // pista de atletismo
     ring(X(955), Z(298), 11, 13.15, 7.4, 9.55, M.fTrack, 0.03);
     // ---- Suelos interiores ----
@@ -203,6 +204,7 @@
       const [a, b, c, d] = r.px;
       if (r.id === 'pat') { floor(a, b, c, d, M.fGrass, 0.01); ring(X(583), Z(1000), 9.3, 5.3, 8.3, 4.3, M.fConcOut, 0.04); continue; }
       if (r.id === 'bajL' || r.id === 'bajR') { const L = r.id === 'bajL'; if (L) floor(170, b, c, d, M.fTile, 0.01); else floor(a, b, 993, d, M.fTile, 0.01); const u = L ? a : 993, v = L ? 170 : c; floor(u, b, v, b + 6, M.fTile, 0.01); floor(u, d - 6, v, d, M.fTile, 0.01); continue; }
+      if (r.id === 'aud') continue; // el auditorio tiene su propio piso, en desniveles
       const m = r.id.startsWith('pas') ? M.fConc : r.id === 'aud' || r.id === 'bib' || r.id === 'dir' ? M.fWood : M.fTile;
       floor(a, b, c, d, m, 0.01);
     }
@@ -212,7 +214,9 @@
     const outerB = { h: 3.4, t: 0.5, ms: [M.brick, M.brickOut], ruin: true, min: 2.1, out: true };
     const facade = { h: 3.4, t: 0.5, ms: [M.brick, M.brickOut], ruin: true, ruinP: 0.55, min: 1.7, out: true };
     const inner = { h: 3.2, t: 0.3, m: M.brick, ruin: true };
-    const innerC = { h: 3.2, t: 0.3, m: M.conc, ruin: true };
+    const innerC = { h: 3.2, t: 0.3, m: M.paint, ruin: true };
+    const visN = { ...innerC, m: null, ms: [M.paint, M.white] }, visE = { ...innerC, m: null, ms: [M.white, M.paint] }; // la sala de visitas es blanca por dentro
+    G.partW = { h: 2.6, t: 0.16, m: M.paint, ruin: false, wallH, wallV };
     // perímetro del edificio
     wallH(60, 1103, 470, [[130, 40]], outer);
     wallV(60, 470, 1515, [], outer);
@@ -228,7 +232,7 @@
     // columnas laterales
     for (const py of [745, 965, 1020, 1075, 1130, 1295]) { wallH(60, 198, py, [], inner); wallH(965, 1103, py, [], inner); }
     wallV(198, 579, 1515, [[660, 30], [850, 30], [992, 26], [1047, 26], [1102, 26], [1210, 30], [1320, 28]], innerC);
-    wallV(965, 579, 1515, [[660, 30], [850, 30], [992, 26], [1047, 26], [1102, 26], [1210, 30], [1320, 28]], innerC);
+    wallV(965, 579, 1350, [[660, 30], [850, 30], [992, 26], [1047, 26], [1102, 26], [1210, 30], [1320, 28]], innerC); wallV(965, 1350, 1515, [], visE);
     // bloque central
     wallH(252, 913, 635, [[323, 30], [845, 30]], innerC);
     wallV(252, 635, 1295, [[718, 30, 1], [985, 30], [1055, 30]], innerC);
@@ -240,17 +244,17 @@
     wallV(748, 800, 1515, [[1320, 30]], inner);
     wallH(418, 748, 1185, [[583, 40]], inner);
     wallH(252, 418, 1295, [[331, 30]], innerC); wallH(748, 913, 1295, [[828, 30]], innerC);
-    wallH(198, 418, 1350, [[368, 30]], innerC); wallH(748, 965, 1350, [[845, 30]], innerC);
+    wallH(198, 418, 1350, [[368, 30]], innerC); wallH(748, 965, 1350, [[845, 30]], visN);
     wallH(418, 748, 1460, [[583, 50]], innerC);
     // Brechas saltables
     breach(880, 1515, 34, true, M.brick);
-    breach(252, 718, 30, false, M.conc);
-    breach(1030, 579, 30, true, M.conc);
+    breach(252, 718, 30, false, M.paint);
+    breach(1030, 579, 30, true, M.paint);
     // Ruinas de la planta alta sobre los muros exteriores (columnas y losas rotas)
     upperRuins();
 
     // ---- Muro perimetral, reja frontal y torres ----
-    const peri = { h: 4.2, t: 0.6, m: M.concOut, ruin: true, ruinP: 0.3, min: 3.3, noLintel: true, noHole: true, peri: true, out: true };
+    const peri = { h: 4.2, t: 0.6, m: M.paintOut, ruin: true, ruinP: 0.3, min: 3.3, noLintel: true, noHole: true, peri: true, out: true };
     wallH(55, 1108, 133, [], peri);
     wallV(55, 133, 1897, [], peri);
     wallV(1108, 133, 1897, [], peri);
@@ -259,22 +263,24 @@
     gate(X(870), Z(1897), 80 / G.PXM, 'El portón vehicular no se mueve. Está encadenado.');
     for (const [px, py] of [[75, 153], [1088, 153], [75, 1877], [1088, 1877]]) tower(X(px), Z(py));
     for (const [a, b, horiz, p] of [[55, 1108, true, 133], [133, 1897, false, 55], [133, 1897, false, 1108]]) {
-      const L = (b - a) / G.PXM, g = new THREE.CylinderGeometry(0.03, 0.03, L, 3);
+      const L = horiz ? X(b) - X(a) : Z(b) - Z(a), g = new THREE.CylinderGeometry(0.03, 0.03, L, 3);
       if (horiz) { g.rotateZ(Math.PI / 2); G.add(g, M.rustOut, (X(a) + X(b)) / 2, 4.45, Z(p)); G.add(g, M.rustOut, (X(a) + X(b)) / 2, 4.7, Z(p)); }
       else { g.rotateX(Math.PI / 2); G.add(g, M.rustOut, X(p), 4.45, (Z(a) + Z(b)) / 2); G.add(g, M.rustOut, X(p), 4.7, (Z(a) + Z(b)) / 2); }
     }
 
     // ---- Techo con agujeros y derrumbes ----
+    G.holes = [{ x: X(583) + 1.5, z: Z(470) + 6.5 }, { x: X(748) + 2.6, z: Z(1515) - 1.4 }, { x: X(748) + 5, z: Z(1515) - 1.4 }];
     const patR = [418, 800, 748, 1185];
     const roofRects = [[60, 470, 1103, 1515], [418, 1515, 748, 1680]];
     for (const [a, b, c, d] of roofRects) for (let x = X(a); x < X(c) - 0.1; x += 3) for (let z = Z(b); z < Z(d) - 0.1; z += 3) {
       const w = Math.min(3, X(c) - x), dd = Math.min(3, Z(d) - z), cx = x + w / 2, cz = z + dd / 2;
       if (inRect(G.toPX(cx), G.toPY(cz), patR)) continue;
       const rid = (G.roomAt(cx, cz) || {}).id;
-      const safe = rid === 'dir' || rid === 'bajL' || rid === 'bajR' || rid === 'subL' || rid === 'subR' || rid === 'elvL' || rid === 'elvR';
+      const safe = rid === 'dir' || rid === 'aud' || rid === 'enf' || rid === 'bajL' || rid === 'bajR' || rid === 'subL' || rid === 'subR' || rid === 'elvL' || rid === 'elvR';
       const k = R();
+      if (G.holes.some((h) => Math.abs(h.x - cx) < 1.6 && Math.abs(h.z - cz) < 1.6)) continue; // huecos puestos a mano
       if (k < 0.12 && !safe) { moonShaft(cx, cz, w, dd); continue; }
-      if (k < 0.16 && !safe && !nearDoor(cx, cz, 1.5)) { collapse(cx, cz, w, dd); continue; }
+      if (k < 0.19 && /^pas/.test(rid) && !nearDoor(cx, cz, 1.5)) { collapse(cx, cz, w, dd); continue; }
       G.box(cx, cz, w, dd, 0.3, M.conc, { y0: 3.2, col: false, ceil: true });
       if (R() < 0.07 && !safe) drip(cx + rr(-0.8, 0.8), cz + rr(-0.8, 0.8));
     }
@@ -282,9 +288,6 @@
     // ---- Exterior: patio de reclusos ----
     hoop(X(110), Z(284), 1); hoop(X(460), Z(284), -1);
     G.box(X(284), Z(284), 0.12, (388 - 180) / G.PXM, 0.03, M.concOut, { col: false, y0: 0.025 });
-    B(528, 192, 792, 213, 1.1, M.metalOut); // rack de mancuernas
-    for (const px of [563, 660, 757]) { B(px - 10, 245, px + 10, 305, 0.5, M.metalOut); G.box(X(px), Z(258), 2.2, 0.08, 0.08, M.metalOut, { y0: 1.0, col: false }); }
-    B(528, 350, 652, 398, 0.25, M.concOut); squat(X(590), Z(374)); pullup(X(728), Z(374));
     B(910, 292, 998, 300, 0.45, M.woodOut);
     for (let i = 0; i < 12; i++) { const a = R() * 6.28; pile(X(955) + Math.cos(a) * rr(3, 8), Z(298) + Math.sin(a) * rr(3, 8), rr(0.4, 1), rr(0.2, 0.8), M.rockOut); }
     for (let i = 0; i < 12; i++) pile(X(rr(90, 1080)), Z(rr(170, 450)), rr(0.5, 1.4), rr(0.2, 1.2), M.rockOut);
@@ -292,14 +295,11 @@
     deadTree(X(495), Z(440)); deadTree(X(820), Z(165)); deadTree(X(80), Z(440)); deadTree(X(1080), Z(440));
 
     // ---- Exterior: frente, patio frontal y estacionamiento ----
-    for (const [px, py] of [[108, 1570], [250, 1607], [130, 1670], [1047, 1570], [900, 1607], [1028, 1670], [295, 1718], [405, 1763], [200, 1820], [1000, 1800]]) deadTree(X(px), Z(py));
+    for (const [px, py] of [[108, 1570], [250, 1607], [130, 1670], [1047, 1570], [900, 1607], [1028, 1670], [295, 1718], [405, 1763], [200, 1820], [90, 1745]]) deadTree(X(px), Z(py));
     B(303, 1772, 352, 1782, 0.45, M.woodOut);
     G.box(X(458), Z(1715), 0.12, 0.12, 7, M.metalOut, { col: true });
     G.box(X(458) + 0.6, Z(1715), 1.1, 0.02, 0.7, M.rustOut, { y0: 5.4, col: false, rz: -0.2 });
-    B(437, 1842, 487, 1880, 2.4, M.concOut); B(433, 1838, 491, 1884, 0.15, M.rustOut, { y0: 2.4, col: false });
-    B(842, 1828, 884, 1868, 2.4, M.concOut); B(838, 1824, 888, 1872, 0.15, M.rustOut, { y0: 2.4, col: false });
-    for (const px of [593, 650, 708, 766, 824, 882]) { G.box(X(px), Z(1730), 0.08, 5.6, 0.02, M.concOut, { col: false, y0: 0.03 }); G.box(X(px), Z(1850), 0.08, 5.6, 0.02, M.concOut, { col: false, y0: 0.03 }); }
-    for (const [px, py, burnt] of [[623, 1730, 0], [679, 1730, 1], [796, 1730, 0], [852, 1730, 0], [679, 1850, 0], [796, 1850, 1]]) car(X(px), Z(py), burnt);
+    G.parking(car);
     for (let i = 0; i < 14; i++) pile(X(rr(80, 1080)), Z(rr(1540, 1880)), rr(0.4, 1.2), rr(0.2, 0.9), M.rockOut);
     for (let i = 0; i < 10; i++) puddle(X(rr(80, 1080)), Z(rr(1540, 1880)), rr(0.8, 2.0), true);
     // fachada derrumbada: grandes montones al pie de los muros
@@ -315,7 +315,7 @@
     G.buildNav();
     // Dónde cae la lluvia: exteriores y huecos del techo
     { const { NC, OX, OZ, NW, NH } = G.nav, sky = (G.sky = new Uint8Array(NW * NH));
-      for (let j = 0; j < NH; j++) for (let i = 0; i < NW; i++) { const x = OX + (i + 0.5) * NC, z = OZ + (j + 0.5) * NC, r = G.roomAt(x, z), bx = G.toPX(x), by = G.toPY(z); if (r ? r.out : !(by > 470 && by < 1515 && bx > 55 && bx < 1108)) sky[j * NW + i] = 1; }
+      for (let j = 0; j < NH; j++) for (let i = 0; i < NW; i++) { const x = OX + (i + 0.5) * NC, z = OZ + (j + 0.5) * NC, r = G.roomAt(x, z), bx = G.toPX(x), by = G.toPY(z); if (G.indoor.some((q) => x > q[0] && x < q[2] && z > q[1] && z < q[3])) continue; if (r ? r.out : !(by > 470 && by < 1515 && bx > 55 && bx < 1108)) sky[j * NW + i] = 1; }
       for (const m of G.moonSpots || []) for (let a = -1; a <= 1; a += 0.5) for (let b = -1; b <= 1; b += 0.5) { const k = G.cell(m.x + a, m.z + b); if (k >= 0) sky[k] = 1; } }
   };
 
@@ -454,11 +454,12 @@
     G.box(x, z, 0.9, 2.0, 0.45, M.metal, { ry: rot });
     G.box(x, z, 0.85, 1.9, 0.14, M.rock, { y0: 0.45, ry: rot, col: false });
   }
+  // Lámparas: el foco siempre se dibuja, pero solo las más cercanas al jugador alumbran de verdad (ver updateLights)
+  G.lampAt = function (o) { G.lights.push(Object.assign({ base: 0.6, ph: R() * 10, y: 2.2, hex: 0xffb070 }, o)); };
   function bulb(x, z, intensity) {
     const g = new THREE.CylinderGeometry(0.01, 0.01, 0.8, 3); G.add(g, M.metal, x, 2.8, z);
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.07, 5, 4), G.fogMat(M.bulb.clone())); b.position.set(x, 2.38, z); G.scene.add(b);
-    const L = new THREE.PointLight(0xffb070, intensity, 10, 2); L.position.set(x, 2.2, z); G.scene.add(L);
-    G.lights.push({ L, b, base: intensity, ph: R() * 10 });
+    G.lampAt({ x, z, b, base: intensity });
   }
   // Brillo suave para que notas y objetos no se pierdan en la oscuridad
   G.halo = function (hex, op) {
@@ -534,36 +535,10 @@
     { id: 'pat', px: 583, py: 1185, w: 40, along: 'x', from: 'n', name: 'Reja del patio interior', text: 'La reja del patio interior tiene un pasador puesto del otro lado.' },
   ];
 
+  // Losa del techo caída, puesta a mano
+  function slab(x, z, w, d, rx, rz, y) { G.box(x, z, w, d, 0.25, M.conc, { y0: y == null ? 1.1 : y, rx, rz, col: false }); tiltCols(x, (y == null ? 1.1 : y) + 0.125, z, w, 0.25, d, rx, rz); G.slabs.push({ x, z, rx, rz }); rebar(x, 1.8, z, 4); debris(x, z, 1.2, 9, M.rock); }
   function furnish() {
     GATES.forEach(lockGate);
-    // ===== Esclusa al patio: dos rejas con huecos =====
-    for (const py of [520, 553]) {
-      const xs = X(78), xe = X(292), n = Math.round((xe - xs) / 0.3), gap0 = py === 520 ? 5 : 40, gap1 = gap0 + 9;
-      for (let i = 0; i <= n; i++) { if (i > gap0 && i < gap1) continue; G.box(xs + i * 0.3, Z(py), 0.06, 0.06, 3.0, M.rust, { col: false }); }
-      G.addCol(xs, Z(py) - 0.1, xs + gap0 * 0.3, Z(py) + 0.1, 0, 3, 'see');
-      G.addCol(xs + gap1 * 0.3, Z(py) - 0.1, xe, Z(py) + 0.1, 0, 3, 'see');
-      G.box((xs + xe) / 2, Z(py), xe - xs, 0.1, 0.12, M.rust, { y0: 2.9, col: false });
-    }
-    G.box(X(180), Z(536), 1.2, 0.08, 2.6, M.rust, { rz: 1.2, ry: 0.4, col: false, y0: 0.1 });
-    // ===== Auditorio =====
-    B(486, 474, 679, 500, 0.6, M.wood); // escenario
-    G.box(X(582), Z(474) + 0.2, (679 - 486) / G.PXM, 0.1, 2.4, M.pink, { y0: 0.6, col: false, rz: 0.03 }); // telón rasgado
-    for (let r = 0; r < 4; r++) for (const [a, c] of [[330, 390], [420, 565], [600, 685], [715, 835]]) {
-      if (R() < 0.15) { debris(X((a + c) / 2), Z(515 + r * 12), 0.8, 5, M.rock); continue; }
-      B(a, 512 + r * 12, c, 517 + r * 12, 0.45, M.wood, { ry: rr(-0.03, 0.03) });
-    }
-    pile(X(420), Z(495), 1.4, 1.0); drip(X(720), Z(560));
-    // ===== Taller ocupacional =====
-    B(872, 520, 963, 548, 0.9, M.wood); B(991, 520, 1082, 548, 0.9, M.wood);
-    for (let i = 0; i < 3; i++) G.box(X(890 + i * 25), Z(530), 0.4, 0.3, 0.25, M.metal, { y0: 0.9, col: false });
-    G.box(X(1036), Z(534), 0.8, 0.2, 0.08, M.rust, { y0: 0.9, col: false, ry: 0.5 });
-    // ===== Lavandería =====
-    for (const px of [86, 122, 158]) { B(px - 14, 680, px + 14, 710, 1.0, M.metal); G.add(new THREE.CylinderGeometry(0.32, 0.32, 0.05, 8), M.dark, X(px), 0.6, Z(680) - 0.02, { rx: Math.PI / 2 }); }
-    pile(X(130), Z(620), 0.9, 0.5); litter(X(120), Z(640), 6); drip(X(150), Z(735));
-    // ===== Oficinas administrativas =====
-    B(73, 845, 125, 870, 0.8, M.wood); B(73, 908, 125, 935, 0.8, M.wood, { ry: 0.2 }); B(66, 752, 150, 762, 2.0, M.metal);
-    G.box(X(99), Z(884), 0.5, 0.5, 0.5, M.metal); G.box(X(99), Z(948), 0.5, 0.5, 0.5, M.metal, { ry: 0.7 });
-    litter(X(120), Z(860), 10); litter(X(110), Z(920), 8);
     // ===== Escaleras a planta alta (bloqueadas) =====
     for (const left of [true, false]) {
       const x0 = left ? X(192) : X(971), dir = left ? -1 : 1;
@@ -592,47 +567,6 @@
     }
     pile(X(1030), Z(1102), 2.0, 2.4, M.rock); // derecha: derrumbe
     G.inter.push({ type: 'msg', x: X(951), z: Z(1102), text: 'La escalera al sótano de este lado está sepultada en escombros.' });
-    // ===== Baños =====
-    toilets(62, 1130, 198, 179); toilets(965, 1130, 1101, 1084);
-    // ===== Dirección =====
-    B(77, 1395, 154, 1425, 0.8, M.wood); B(70, 1477, 180, 1488, 1.8, M.wood);
-    G.box(X(93), Z(1380), 0.5, 0.5, 0.5, M.wood); G.box(X(133), Z(1380), 0.5, 0.5, 0.5, M.wood, { ry: 0.4 }); G.box(X(115), Z(1440), 0.5, 0.5, 0.5, M.wood);
-    litter(X(120), Z(1450), 8);
-    bulb(X(130), Z(1400), 0.7);
-    // ===== Almacén =====
-    B(978, 670, 1092, 682, 2.0, M.metal); B(978, 700, 1092, 712, 2.0, M.metal, { ry: 0.06 });
-    for (let i = 0; i < 6; i++) G.box(X(990 + i * 18), Z(676), 0.6, 0.6, 0.5, M.wood, { y0: R() < 0.5 ? 0.9 : 1.5, col: false, ry: rr(-0.3, 0.3) });
-    pile(X(1030), Z(620), 1.0, 0.6); drip(X(1060), Z(730));
-    // ===== Sala de guardias =====
-    B(990, 845, 1082, 877, 0.7, M.rust); B(1012, 912, 1062, 934, 0.7, M.wood);
-    G.box(X(1037), Z(950), 0.5, 0.5, 0.5, M.metal, { ry: 0.9 });
-    litter(X(1040), Z(900), 6);
-    // ===== Centro de control CCTV =====
-    B(992, 1386, 1092, 1400, 1.6, M.metal);
-    for (let i = 0; i < 4; i++) { G.box(X(1004 + i * 24), Z(1400) + 0.02, 0.8, 0.02, 0.5, M.screen, { y0: 0.95, col: false }); }
-    B(1004, 1413, 1076, 1433, 0.85, M.wood);
-    G.box(X(1019), Z(1452), 0.5, 0.5, 0.5, M.metal); G.box(X(1050), Z(1452), 0.5, 0.5, 0.5, M.metal, { ry: 0.6 });
-    { const L = new THREE.PointLight(0x7fd08a, 0.6, 6, 2); L.position.set(X(1035), 1.3, Z(1420)); G.scene.add(L); G.lights.push({ L, base: 0.6, ph: 3, tv: true }); }
-    // ===== Comedor =====
-    for (const px of [299, 391, 483]) for (const py of [661, 716, 766]) {
-      if (px === 391 && py === 716) { G.box(X(px), Z(py), 5.2, 0.1, 0.9, M.wood, { ry: 0.08 }); continue; } // volcada
-      const ry = R() < 0.3 ? rr(-0.5, 0.5) : 0;
-      G.box(X(px), Z(py), (66) / G.PXM, 1.0, 0.75, M.wood, { ry });
-      if (!ry) { G.box(X(px), Z(py) - 0.85, 5.0, 0.3, 0.45, M.wood); G.box(X(px), Z(py) + 0.85, 5.0, 0.3, 0.45, M.wood); }
-    }
-    pile(X(540), Z(690), 1.2, 0.7); litter(X(400), Z(740), 8); drip(X(330), Z(700));
-    bulb(X(420), Z(700), 0.55);
-    // ===== Cocina =====
-    B(697, 637, 887, 657, 0.95, M.metal); B(887, 637, 910, 795, 0.95, M.metal);
-    B(670, 708, 807, 744, 0.95, M.metal);
-    for (let i = 0; i < 4; i++) G.add(new THREE.CylinderGeometry(0.18, 0.15, 0.3, 6), M.rust, X(690 + i * 32), 1.1, Z(726));
-    pile(X(620), Z(680), 1.0, 0.5); drip(X(760), Z(780));
-    // ===== Enfermería =====
-    for (const px of [282, 319, 356]) bed(X(px), Z(891), 0);
-    for (let i = 0; i < 13; i++) if (i % 4 !== 1) G.box(X(268) + i * 0.95, Z(937), 0.8, 0.04, 1.9, M.rock, { y0: 0.3, col: false, ry: rr(-0.3, 0.3) });
-    B(300, 943, 373, 966, 0.8, M.wood); B(395, 830, 414, 900, 1.9, M.metal);
-    pile(X(380), Z(990), 0.8, 0.5);
-    bulb(X(320), Z(960), 0.8);
     // ===== Patio interior (a cielo abierto) =====
     for (const [px, py] of [[455, 882], [708, 882], [455, 1138], [708, 1138]]) deadTree(X(px), Z(py), M.woodOut);
     B(550, 876, 615, 886, 0.45, M.woodOut); B(550, 1115, 615, 1125, 0.45, M.woodOut);
@@ -640,53 +574,18 @@
     { const g = new THREE.CircleGeometry(1.75, 10); g.rotateX(-Math.PI / 2); G.add(g, M.puddleOut, X(583), 0.45, Z(1000)); }
     for (let i = 0; i < 6; i++) puddle(X(rr(440, 730)), Z(rr(820, 1170)), rr(0.8, 1.6), true);
     for (let i = 0; i < 5; i++) pile(X(rr(440, 730)), Z(rr(820, 1170)), rr(0.5, 1.1), rr(0.2, 0.7), M.rockOut);
-    // ===== Biblioteca =====
-    B(758, 858, 903, 869, 2.0, M.wood); B(758, 887, 903, 898, 2.0, M.wood, { ry: 0.05 });
-    G.box(X(830), Z(915), 4.8, 0.3, 2.0, M.wood, { rz: 1.25, col: false, y0: 0.15 }); G.addCol(X(830) - 1.7, Z(915) - 0.2, X(830) + 1.7, Z(915) + 0.2, 0, 2.3, 'see'); // estante caído
-    B(780, 937, 880, 970, 0.75, M.wood);
-    litter(X(830), Z(920), 14); litter(X(800), Z(990), 8);
-    // ===== Casilleros: tres filas, se puede esconder =====
-    for (const [py, face] of [[1094, 1], [1154, -1], [1214, 1]]) for (let i = 0; i < 16; i++) {
-      if ((py === 1094 && (i === 7 || i === 8)) || (py === 1154 && i === 3) || (py === 1214 && (i === 11 || i === 12))) continue;
-      locker(X(271) + i * 0.72, Z(py), face); G.lockers.push(1);
-    }
-    B(275, 1120, 400, 1127, 0.45, M.wood); B(275, 1240, 400, 1247, 0.45, M.wood);
-    pile(X(390), Z(1270), 0.8, 0.5); drip(X(300), Z(1270));
     // ===== Armamentística y bóveda =====
-    B(890, 1030, 908, 1185, 2.2, M.metal);
-    for (let i = 0; i < 8; i++) G.box(X(899), Z(1040 + i * 19), 0.5, 1.1, 0.06, M.rust, { y0: 0.5 + (i % 3) * 0.6, col: false });
     {
       const vm = { h: 2.6, t: 0.25, m: M.metal, ruin: false, noLintel: true };
       wallH(774, 850, 1193, [[812, 24]], vm); wallH(774, 850, 1262, [], vm); wallV(774, 1193, 1262, [], vm); wallV(850, 1193, 1262, [], vm);
       B(774, 1190, 850, 1265, 0.2, M.metal, { y0: 2.6, col: false });
-      B(782, 1238, 806, 1256, 0.8, M.wood); B(825, 1210, 845, 1222, 0.6, M.wood);
+      B(782, 1238, 806, 1256, 0.8, M.wood);
       const door = G.box(X(812), Z(1193), 2.0, 0.14, 2.35, M.metal, { dyn: true, tag: 'see' });
       door.userData.col.tag = null;
-      { const t = G.ITEMS.llave_bov.tag, p = new THREE.Mesh(G.boxGeo(0.7, 0.45, 0.2), tagMat(t, 0.8)); p.position.y = 0.4; door.add(p); }
+      { const t = G.ITEMS.llave_bov.tag, p = new THREE.Mesh(G.boxGeo(0.7, 0.45, 0.2), tagMat(t, 0.8)); p.position.y = 0.4; door.add(p); G.vaultDoor(door); }
       G.inter.push({ type: 'door', id: 'bov', x: X(812), z: Z(1193) - 0.9, px: 812, py: 1193, mesh: door, col: door.userData.col, need: 'llave_bov', text: 'La puerta de la bóveda está cerrada con llave.' });
     }
-    pile(X(780), Z(1060), 1.0, 0.7);
-    // ===== Salón principal =====
-    for (const [px, py] of [[465, 1255], [700, 1255], [465, 1402], [700, 1402]]) B(px - 9, py - 9, px + 9, py + 9, 3.2, M.conc);
-    B(523, 1300, 642, 1343, 1.0, M.wood);
-    pile(X(650), Z(1220), 1.3, 0.9); pile(X(470), Z(1330), 0.9, 0.4); drip(X(600), Z(1420)); litter(X(583), Z(1380), 8);
-    bulb(X(583), Z(1260), 0.6);
-    // ===== Control y revisión =====
-    B(305, 1378, 312, 1412, 2.2, M.metal); B(365, 1378, 372, 1412, 2.2, M.metal); B(305, 1376, 372, 1382, 0.2, M.rust, { y0: 2.2, col: false });
-    B(212, 1457, 394, 1477, 0.9, M.metal); B(270, 1455, 340, 1479, 0.5, M.dark, { y0: 0.9, col: false });
     beam(X(331), Z(1295), 2.8, true); // viga caída en la puerta Casilleros–Pasillo: solo arrastrándose
-    // ===== Sala de visitas =====
-    B(758, 1444, 930, 1450, 1.0, M.conc);
-    G.addCol(X(758), Z(1447) - 0.2, X(930), Z(1447) + 0.2, 0, 2.4, 'see');
-    for (let i = 0; i < 5; i++) G.box(X(797 + i * 39), Z(1447), 0.08, 1.4, 1.8, M.conc);
-    for (let i = 0; i < 19; i++) if (R() > 0.35) G.box(X(760) + i * 0.75, Z(1447), 0.04, 0.04, 1.3, M.metal, { y0: 1.0, col: false });
-    for (let i = 0; i < 5; i++) { G.box(X(777 + i * 39), Z(1430), 0.35, 0.35, 0.45, M.metal); G.box(X(777 + i * 39), Z(1465), 0.35, 0.35, 0.45, M.rust); }
-    pile(X(930), Z(1380), 1.0, 0.7);
-    // ===== Vestíbulo =====
-    for (let i = 0; i < 7; i++) { const a = Math.PI * (0.15 + (i / 6) * 0.7), cx = X(585) + Math.cos(a) * 5.2, cz = Z(1490) + Math.sin(a) * 1.6; G.box(cx, cz, 1.6, 0.6, 1.05, M.wood, { ry: -a + Math.PI / 2 }); }
-    B(432, 1560, 446, 1640, 0.45, M.wood); B(722, 1560, 736, 1640, 0.45, M.wood);
-    G.add(new THREE.CylinderGeometry(0.4, 0.3, 0.6, 7), M.conc, X(720), 0.3, Z(1486));
-    pile(X(470), Z(1500), 1.0, 0.6); pile(X(700), Z(1620), 0.8, 0.4); drip(X(640), Z(1600)); litter(X(560), Z(1560), 6);
     G.box(X(528) - 1.6, Z(1680) - 0.9, 1.3, 0.1, 2.3, M.metal, { ry: 0.9 }); // puerta reventada
     // ===== Pasillos =====
     for (const [px, py, r, h] of [[300, 612, 0.9, 0.28], [520, 591, 0.8, 0.9], [760, 600, 0.9, 0.28], [952, 760, 0.6, 0.8], [210, 760, 0.6, 0.8], [225, 1180, 1.0, 0.28], [940, 900, 0.9, 0.28], [952, 1240, 0.6, 0.9], [300, 1325, 0.8, 0.28], [880, 1325, 0.9, 0.28]]) pile(X(px), Z(py), r, h);
@@ -700,14 +599,7 @@
     bulb(X(580), Z(607), 0.6); bulb(X(225), Z(1000), 0.5); bulb(X(940), Z(1000), 0.5);
 
     // ===== Documentos =====
-    docAt('traslado', X(585), 1.05, Z(1490) + 1.6);
     docAt('aviso', X(507), 0.63, Z(1806));
-    G.decorate({ litter, pile, puddle });
-    docAt('carta', X(816), 0.45, Z(1430));
-    docAt('guardia', X(330), 0.45, Z(1123));
-    docAt('raciones', X(483), 0.75, Z(661));
-    docAt('doctor', X(330), 0.8, Z(955));
-    docAt('cinta', X(1009), 0.85, Z(1423));
-    docAt('director', X(95), 0.8, Z(1419));
+    G.decorate({ litter, pile, puddle, drip, debris, bulb, rebar, slab, hoop, deadTree, wallSeg, wallH, wallV, lintel });
   }
 })();

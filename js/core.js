@@ -22,9 +22,11 @@
   // Plano nuevo: 12 px por metro, centro en (580, 1015)
   G.PXM = 12;
   G.X = (px) => (px - 580) / 12;
-  G.Z = (py) => (py - 1015) / 12;
+  // El ala norte (py 470–579: esclusa, auditorio y taller) se estira 12 m más de fondo y el patio de reclusos se recorre lo mismo
+  const NX = 144, NK = (109 + NX) / 109;
+  G.Z = (py) => ((py <= 470 ? py - NX : py < 579 ? 470 - NX + (py - 470) * NK : py) - 1015) / 12;
   G.toPX = (x) => x * 12 + 580;
-  G.toPY = (z) => z * 12 + 1015;
+  G.toPY = (z) => { const p = z * 12 + 1015; return p <= 470 - NX ? p + NX : p < 579 ? 470 + (p - 470 + NX) / NK : p; };
   G.clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
   // ---------- Texturas ----------
@@ -79,6 +81,19 @@
     });
     for (let k = 0; k < 4; k++) { x.fillStyle = 'rgba(20,14,8,.6)'; x.fillRect(((r() * 4) | 0) * 16 + 1, ((r() * 4) | 0) * 16 + 1, 15, 15); }
     cracks(x, s, r, 5); streaks(x, s, r, 6, 0.2);
+  });
+  // Pared pintada: blanco arriba, raya amarilla a media altura y azul abajo. La textura cubre todo el alto del muro
+  T.paint = ct(256, 61, (x, s, r) => {
+    fill(x, s, (i, j) => { const v = n(r, 7) + Math.sin(i * 0.07) * Math.cos(j * 0.05) * 6; if (j > 124 && j < 132) return [186 + v, 142 + v, 34 + v * 0.4]; return j < 128 ? [172 + v, 166 + v, 148 + v] : [42 + v * 0.7, 70 + v * 0.8, 112 + v]; });
+    for (let k = 0; k < 26; k++) { let a = r() * s, b = r() * s; const R = 3 + r() * 11, c = b < 128 ? '118,106,86' : '96,90,78'; for (let q = 0; q < R * 12; q++) { const t = r() * 6.28, d = Math.sqrt(r()) * R; x.fillStyle = `rgba(${c},.8)`; x.fillRect((a + Math.cos(t) * d) | 0, (b + Math.sin(t) * d * 0.7) | 0, 2, 2); } }
+    streaks(x, s, r, 34, 0.18); for (let k = 0; k < 3; k++) cracks(x, s, r, 6);
+    for (let j = 224; j < 256; j++) { x.fillStyle = `rgba(12,8,5,${(j - 224) / 60})`; x.fillRect(0, j, s, 1); }
+  });
+  // Sala de visitas: blanca y agrietada
+  T.white = ct(256, 62, (x, s, r) => {
+    fill(x, s, (i, j) => { const v = n(r, 7) + Math.sin(i * 0.06) * Math.cos(j * 0.04) * 7; return [180 + v, 176 + v, 162 + v]; }); streaks(x, s, r, 26, 0.12);
+    const crack = (a, b, t, l, w) => { x.strokeStyle = 'rgba(20,14,10,.9)'; x.lineWidth = w; x.beginPath(); x.moveTo(a, b); for (let q = 0; q < l; q++) { t += n(r, 0.7); a += Math.cos(t) * 7; b += Math.sin(t) * 7; x.lineTo(a, b); if (w > 1 && r() < 0.28) { const pa = a, pb = b; x.stroke(); crack(pa, pb, t + (r() < 0.5 ? 0.9 : -0.9), 5, 1); x.strokeStyle = 'rgba(20,14,10,.9)'; x.lineWidth = w; x.beginPath(); x.moveTo(pa, pb); } } x.stroke(); };
+    for (let k = 0; k < 9; k++) crack(r() * s, r() * s, r() * 6.28, 12 + r() * 16, 2);
   });
   T.dirt = ct(64, 14, (x, s, r) => { fill(x, s, () => { const v = n(r, 16); return [66 + v, 50 + v * 0.8, 34 + v * 0.6]; }); for (let k = 0; k < 30; k++) { const v = 90 + r() * 30; x.fillStyle = `rgb(${v},${v * 0.85},${v * 0.65})`; x.fillRect((r() * s) | 0, (r() * s) | 0, 1 + (r() * 2) | 0, 1); } });
   T.grass = ct(64, 15, (x, s, r) => { fill(x, s, () => { const v = n(r, 14); return [70 + v, 66 + v, 38 + v * 0.6]; }); for (let k = 0; k < 90; k++) { x.fillStyle = r() < 0.5 ? '#5a5226' : '#3e3a1c'; x.fillRect((r() * s) | 0, (r() * s) | 0, 1, 2 + (r() * 3) | 0); } });
@@ -195,7 +210,7 @@ float fn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fh(i)
   function outMat(tex, c, o) { const m = mat(tex, Object.assign({ emissive: c }, o || {})); m.emissiveMap = tex; return m; }
   G.M = {
     brick: mat(T.brick), brickOut: outMat(T.brick, 0x3a424c), conc: mat(T.conc), concOut: outMat(T.conc, 0x3c444e),
-    tile: mat(T.tile), tileMoon: floorMat(T.fTile, { emissive: 0x4a5662, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), dirt: outMat(T.dirt, 0x3a434c), grass: outMat(T.grass, 0x3a434c),
+    paint: mat(T.paint), paintOut: outMat(T.paint, 0x363c46), white: mat(T.white), tile: mat(T.tile), tileMoon: floorMat(T.fTile, { emissive: 0x4a5662, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), dirt: outMat(T.dirt, 0x3a434c), grass: outMat(T.grass, 0x3a434c),
     metal: mat(T.metal), metalOut: outMat(T.metal, 0x3a424c), rust: mat(T.rust), rustOut: outMat(T.rust, 0x3a424c),
     wood: mat(T.wood), woodOut: outMat(T.wood, 0x343c44), asph: outMat(T.asph, 0x3a424c), court: outMat(T.court, 0x3a424c),
     track: outMat(T.track, 0x343c44), rock: mat(T.rock), rockOut: outMat(T.rock, 0x3a424c), locker: mat(T.locker),
@@ -214,6 +229,7 @@ float fn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(fh(i)
   const outMats = Object.values(G.M).filter((m) => m.emissive && m.emissive.getHex() && m !== G.M.screen).map((m) => ({ m, c: m.emissive.clone() }));
   G.setLightning = (L) => { for (const o of outMats) o.m.emissive.copy(o.c).multiplyScalar(1 + L * 3.5); };
   G.M.screen.emissiveMap = T.screen;
+  G.M.paint.userData.paint = G.M.paintOut.userData.paint = G.M.white.userData.paint = true;
   void moon;
 
   // ---------- Render y posproceso ----------
@@ -287,6 +303,11 @@ void main(){
     for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, (uv.getX(i) * sp[f][0]) / s, (uv.getY(i) * sp[f][1]) / s); }
     return g;
   };
+  // En las paredes pintadas la textura se acomoda según la altura real, para que la raya siga pareja en todos los tramos
+  G.paintUV = function (me, H) {
+    const p = me.geometry.attributes.position, uv = me.geometry.attributes.uv, nr = me.geometry.attributes.normal;
+    for (let i = 0; i < p.count; i++) { const along = Math.abs(nr.getX(i)) > 0.5 ? me.position.z + p.getZ(i) : me.position.x + p.getX(i); if (Math.abs(nr.getY(i)) > 0.5) uv.setXY(i, along / 3.2, 0.93); else uv.setXY(i, along / 3.2, (me.position.y + p.getY(i)) / H); }
+  };
   G.statics = []; G.ceilStatics = [];
   G.world = new THREE.Group();
   G.ceil = new THREE.Group();
@@ -347,6 +368,8 @@ void main(){
   // ---------- Colisiones ----------
   G.cols = []; const CS = 4, cgrid = new Map(); let stamp = 1;
   G.STEP = 0.35;
+  // Altura del piso: 0 en todos lados menos en el auditorio, que baja hacia el escenario (world.js la define)
+  G.floorY = () => 0;
   G.addCol = function (x1, z1, x2, z2, y0, y1, tag) {
     const c = { x1: Math.min(x1, x2), z1: Math.min(z1, z2), x2: Math.max(x1, x2), z2: Math.max(z1, z2), y0: y0 || 0, y1: y1 == null ? 3 : y1, tag, off: false, s: 0 };
     G.cols.push(c);
@@ -385,7 +408,7 @@ void main(){
     }
   };
   G.groundAt = function (x, z, y, r) {
-    let g = 0; const L = G.near(x, z, r);
+    let g = G.floorY(x, z); const L = G.near(x, z, r);
     for (const c of L) {
       if (c.y1 > y + G.STEP || c.y1 > 1.4 || c.y0 > 0.05) continue;
       if (x + r * 0.5 > c.x1 && x - r * 0.5 < c.x2 && z + r * 0.5 > c.z1 && z - r * 0.5 < c.z2) g = Math.max(g, c.y1);
@@ -404,16 +427,19 @@ void main(){
   };
 
   // ---------- Rejilla de navegación y visión ----------
-  const NC = 0.5, OX = -46, OZ = -76, NW = 186, NH = 308;
+  G.curtains = [];
+  const NC = 0.5, OX = -46, OZ = -90, NW = 186, NH = 336;
   G.nav = { NC, OX, OZ, NW, NH, blk: new Uint8Array(NW * NH), opq: new Uint8Array(NW * NH) };
   G.buildNav = function () {
     const { blk, opq } = G.nav; blk.fill(0); opq.fill(0);
     const er = 0.3;
     for (const c of G.cols) {
       if (c.off) continue;
-      if (c.y0 < 1.3 && c.y1 > 0.3) mark(blk, c.x1 - er, c.z1 - er, c.x2 + er, c.z2 + er);
-      if (c.y1 > 1.6 && c.y0 < 1.5 && c.tag !== 'see') mark(opq, c.x1, c.z1, c.x2, c.z2);
+      const b = G.floorY((c.x1 + c.x2) / 2, (c.z1 + c.z2) / 2);
+      if (c.y0 - b < 1.3 && c.y1 - b > 0.3) mark(blk, c.x1 - er, c.z1 - er, c.x2 + er, c.z2 + er);
+      if (c.y1 - b > 1.6 && c.y0 - b < 1.5 && c.tag !== 'see') mark(opq, c.x1, c.z1, c.x2, c.z2);
     }
+    for (const c of G.curtains) if (c.shut) mark(opq, c.x1, c.z1, c.x2, c.z2); // las cortinas cerradas tapan la vista, pero se atraviesan
   };
   function mark(a, x1, z1, x2, z2) {
     const i1 = Math.max(0, Math.floor((x1 - OX) / NC)), i2 = Math.min(NW - 1, Math.floor((x2 - OX) / NC));

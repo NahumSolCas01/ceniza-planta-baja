@@ -28,13 +28,18 @@ y abre http://localhost:8137.
 - **Mapa:** más mobiliario y letreros en patio frontal, estacionamiento, vestíbulo y salón; patio de reclusos con gradas, pista de atletismo, bebederos y mancuernas.
 - **Techos caídos:** ahora son sólidos.
 - **Rejas:** chapa y travesaños del color de su llave, también en el mapa.
-- **Armadura:** se fabrica en una mesa de trabajo (hay cuatro, marcadas con T en el mapa).
+- **Armadura:** se fabrica en una mesa de trabajo (hay cinco, marcadas con T en el mapa).
 - **Ayudas:** pantalla con lo básico al empezar, consejos durante la partida (se apagan en Configuración) y un aviso sobre los internos en el camino de entrada. Las notas brillan.
 - **Lluvia:** el sonido se apaga poco a poco al entrar y se oye por los huecos del techo.
 - **Isométrica:** se corre en cualquier dirección, el cursor sobre la cabeza cuenta como golpe a la cabeza, los objetos se ven más grandes y los enemigos detrás de un muro no se dibujan.
 - **Correcciones:** salir del casillero, texto encimado en Historia, notas flotando y abrir rejas de lado.
 - **Modo espectador:** en el menú principal, con clave.
-- Las partidas de la v0.3 se pueden cargar.
+- **Mejoras gráficas:** paredes blancas arriba y azules abajo con una raya amarilla (menos las de ladrillo) y todos los cuartos amueblados de nuevo. El ala norte es 12 m más larga: el auditorio baja en gradas hacia un escenario y la esclusa es un solo camino marcado con líneas. Alrededor de la prisión hay bosque.
+- **Lugares nuevos:** las dos casetas se pueden visitar, el salón tiene un cuarto de guardia y seis cabinas telefónicas, los casilleros tienen duchas, la armería tiene campo de tiro, la enfermería tiene consultorio y la Dirección esconde algo.
+- **Cámaras de seguridad:** en el Centro de Control CCTV se pueden ver 11 cámaras. El juego sigue mientras miras.
+- **Registrar y mover:** casilleros, botiquines y cajas con objetos; cortinas de la enfermería que tapan la vista.
+- **Escalera de visitas:** está puesta, pero tapada por un derrumbe hasta que exista el segundo piso.
+- Las partidas de la v0.3 y de la primera v0.4 se pueden cargar.
 
 ## Cambios de la versión 0.3 (Beta 3)
 
@@ -90,6 +95,8 @@ node apps/android/build.js                         # dist/android/*.apk (necesit
 | `js/audio.js` | Sonido procedural |
 | `js/world.js` | Mapa de la planta baja |
 | `js/decor.js` | Mobiliario y letreros |
+| `js/rooms.js` | Piezas compartidas, exterior, bosque, casetas, auditorio, esclusa y taller |
+| `js/rooms2.js` | Mobiliario del resto de los cuartos, patios y cámaras |
 | `js/weather.js` | Lluvia, truenos y neblina |
 | `js/touch.js` | Controles táctiles |
 | `js/actors.js` | Jugador, modelo en mano, prisionero |

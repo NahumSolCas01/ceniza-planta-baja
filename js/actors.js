@@ -162,12 +162,13 @@
       this.bellT = Math.random() * 3; this.groanT = 5 + Math.random() * 10; this.walkPh = 0; this.goal = null; this.seen = false; this.fall = 0;
       this.m = buildPrisoner(id); this.m.root.position.set(x, 0, z); G.scene.add(this.m.root);
     }
-    headPos() { return new THREE.Vector3(this.x, this.dead ? 0.3 : 1.82, this.z); }
+    get y() { return G.floorY(this.x, this.z); }
+    headPos() { return new THREE.Vector3(this.x, this.y + (this.dead ? 0.3 : 1.82), this.z); }
     damage(d, head, from) {
       if (this.dead) return;
       this.hp -= d; this.stun = 0.35; this.wind = 0;
       G.A.play('ehurt', this.x, this.z);
-      G.blood(this.x, head ? 1.8 : 1.0, this.z, head ? 14 : 8);
+      G.blood(this.x, this.y + (head ? 1.8 : 1.0), this.z, head ? 14 : 8);
       if (from) { const dx = this.x - from.x, dz = this.z - from.z, L = Math.hypot(dx, dz) || 1; this.x += (dx / L) * 0.25; this.z += (dz / L) * 0.25; }
       if (this.hp <= 0) { this.hp = 0; this.dead = true; this.state = 'dead'; G.A.play('edie', this.x, this.z); G.onKill && G.onKill(this); return; }
       this.alert(G.P.x, G.P.z, true);
@@ -217,7 +218,7 @@
         P.x += (dx / d) * s; P.z += (dz / d) * s;
         const tf = Math.atan2(-dx, -dz); let df = tf - this.face; df = Math.atan2(Math.sin(df), Math.cos(df)); this.face += df * Math.min(1, dt * 6);
       }
-      G.collide(P, 0.32, 0, 1.9);
+      { const y = this.y; G.collide(P, 0.32, y, y + 1.9); }
       this.x = P.x; this.z = P.z; this.walkPh += dt * spd * 3.2;
       return false;
     }
@@ -225,7 +226,7 @@
       const m = this.m;
       if (this.dead) {
         this.fall = Math.min(1, this.fall + dt * 2);
-        m.body.rotation.x = this.fall * 1.5; m.body.position.y = -this.fall * 0.05; m.root.position.set(this.x, 0, this.z); m.root.rotation.y = this.face;
+        m.body.rotation.x = this.fall * 1.5; m.body.position.y = -this.fall * 0.05; m.root.position.set(this.x, this.y, this.z); m.root.rotation.y = this.face;
         return;
       }
       const P = G.P;
@@ -293,7 +294,7 @@
       m.body.rotation.z = moving ? Math.sin(this.walkPh) * 0.07 : 0; // cojea
       const tw = Math.sin(G.time * 0.9 + this.id * 2.3) > 0.93 ? Math.sin(G.time * 47) * 0.22 : 0; // espasmos
       m.head.rotation.z = Math.sin(G.time * 1.3 + this.id) * 0.15 + tw;
-      m.root.position.set(this.x, 0, this.z); m.root.rotation.y = this.face;
+      this.vy = this.vy == null ? this.y : this.vy + (this.y - this.vy) * Math.min(1, dt * 10); m.root.position.set(this.x, this.vy, this.z); m.root.rotation.y = this.face;
     }
   }
   // Un punto al azar en otro cuarto, elegido entre todo lo que alcanza a pie con las rejas como están
@@ -319,14 +320,14 @@
   G.blood = function (x, y, z, k) {
     for (let i = 0; i < k; i++) {
       const me = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.06), MA.blood); me.position.set(x, y, z); G.scene.add(me);
-      parts.push({ me, vx: (Math.random() - 0.5) * 3, vy: Math.random() * 3, vz: (Math.random() - 0.5) * 3, life: 1.5 + Math.random() });
+      parts.push({ me, vx: (Math.random() - 0.5) * 3, vy: Math.random() * 3, vz: (Math.random() - 0.5) * 3, life: 1.5 + Math.random(), f: G.floorY(x, z) + 0.02 });
     }
   };
   G.updateParticles = function (dt) {
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.life -= dt; p.vy -= 9.8 * dt;
-      p.me.position.x += p.vx * dt; p.me.position.y = Math.max(0.02, p.me.position.y + p.vy * dt); p.me.position.z += p.vz * dt;
-      if (p.me.position.y <= 0.02) { p.vx *= 0.5; p.vz *= 0.5; p.me.scale.set(2, 0.2, 2); }
+      p.me.position.x += p.vx * dt; p.me.position.y = Math.max(p.f, p.me.position.y + p.vy * dt); p.me.position.z += p.vz * dt;
+      if (p.me.position.y <= p.f) { p.vx *= 0.5; p.vz *= 0.5; p.me.scale.set(2, 0.2, 2); }
       if (p.life <= 0) { G.scene.remove(p.me); p.me.geometry.dispose(); parts.splice(i, 1); }
     }
   };

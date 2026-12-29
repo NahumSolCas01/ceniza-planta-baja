@@ -101,10 +101,6 @@
     sign(583, 1460, 2.78, 3.4, 0.5, 0, ['↑ SALÓN PRINCIPAL'], '#2f4636', '#d8ccaa', { dz: 0.2 });
     sign(418, 1490, 2.75, 2.2, 0.5, Math.PI / 2, ['CONTROL Y REVISIÓN'], '#6a2418', '#e6d8b4', { dx: 0.2 });
     sign(528, 1680, 2.75, 3.0, 0.5, Math.PI, ['SALIDA'], '#7a1810', '#f0e0c0', { dz: -0.32 });
-    // arco detector de metales
-    obj(533, 1642, 0, null, (b) => { for (const s of [-1, 1]) b(0.18, 2.2, 0.7, D.plast2, s * 1.1, 0, 0); b(2.38, 0.24, 0.7, D.plast2, 0, 2.2, 0); b(0.3, 0.1, 0.03, M.screen, 0.6, 2.27, 0.36); });
-    for (const s of [-1, 1]) G.addCol(X(533) + s * 1.1 - 0.1, Z(1642) - 0.35, X(533) + s * 1.1 + 0.1, Z(1642) + 0.35, 0, 2.4, 'see');
-    obj(575, 1642, 0, [1.6, 0.7, 0.85], (b) => { b(1.6, 0.08, 0.7, M.metal, 0, 0.77, 0); for (const x of [-0.7, 0.7]) b(0.08, 0.77, 0.6, M.metal, x); b(0.45, 0.1, 0.32, D.plast2, -0.3, 0.85, 0); b(0.45, 0.1, 0.32, D.plast2, 0.35, 0.85, 0.05, 0, 0, 0.4); });
     // sala de espera
     seats(655, 1575, 0, 5, D.plast); seats(655, 1592, Math.PI, 5, D.plast); seats(480, 1560, 0, 3, D.plast); seats(476, 1600, 0, 3, D.plast2); chair(505, 1612, 1.2, D.plast, true); chair(690, 1555, 2.6, D.plast, true);
     tv(428, 1538, Math.PI / 2 - 0.2, 2.05, true); tv(738, 1538, -Math.PI / 2 + 0.2, 2.05, false);
@@ -117,22 +113,16 @@
     h.litter(X(655), Z(1610), 6);
   }
   function salon(h) {
-    // isla de guardia al centro
-    computer(545, 1312, 1.0, 0, false); computer(583, 1312, 1.0, 0.15, true); computer(620, 1312, 1.0, -0.2, false); computer(565, 1334, 1.0, Math.PI, false); paperPile(604, 1330, 1.0); paperPile(530, 1332, 1.0);
-    obj(640, 1322, 0, null, (b, g) => { mesh(g, cyl(0.09, 0.12, 0.05, 7), M.metal, -0.4, 1.03, 0); b(0.03, 0.4, 0.03, M.metal, -0.4, 1.05, 0, 0.2); mesh(g, cyl(0.06, 0.15, 0.16, 7), D.red, -0.4, 1.46, 0.12); });
-    chair(545, 1292, 0.2, D.plast2); chair(600, 1289, 3.6, D.plast2); chair(622, 1352, 0.4, D.plast2, true); chair(570, 1353, 2.9, D.plast2);
     sign(418, 1320, 2.78, 2.7, 0.55, Math.PI / 2, ['← PASILLO IZQUIERDO', 'CASILLEROS · DIRECCIÓN'], '#2f4636', '#d8ccaa', { dx: 0.2 });
     sign(748, 1320, 2.78, 2.7, 0.55, -Math.PI / 2, ['PASILLO DERECHO →', 'ARMERÍA · CCTV'], '#2f4636', '#d8ccaa', { dx: -0.2 });
     sign(583, 1185, 2.78, 2.8, 0.5, 0, ['↑ PATIO INTERIOR'], '#2f4636', '#d8ccaa', { dz: 0.2 }); sign(583, 1460, 2.78, 2.8, 0.5, Math.PI, ['VESTÍBULO · SALIDA'], '#7a1810', '#f0e0c0', { dz: -0.2 });
     // carteles, extintores y televisores en las columnas
     for (const [cx, cy] of [[465, 1255], [700, 1255], [465, 1402], [700, 1402]]) { extinguisher(cx, cy + 9.4, 0); sign(cx, cy - 9.6, 1.6, 0.8, 1.0, Math.PI, [['SILENCIO'], ['CAMINE', 'EN FILA'], ['MANOS', 'A LA VISTA'], ['PROHIBIDO', 'CORRER']][(cx > 500 ? 1 : 0) + (cy > 1300 ? 2 : 0)], '#c2ab7e', '#5a140c'); }
     tv(478, 1255, Math.PI / 2, 2.1, false); tv(687, 1402, -Math.PI / 2, 2.1, true);
-    // mesas con sillas
-    for (const [x, z, a] of [[520, 1225, 0.1], [690, 1310, 1.5], [520, 1395, -0.1], [645, 1395, 0.2]]) { obj(x, z, a, [1.5, 0.8, 0.76], (b) => { b(1.5, 0.06, 0.8, M.wood, 0, 0.7, 0); for (const u of [-0.65, 0.65]) b(0.08, 0.7, 0.7, M.metal, u); }); chair(x - 4, z - 11, a + Math.PI, D.plast); chair(x + 7, z + 12, a + rr(-0.6, 0.6), D.plast, r() < 0.4); }
-    seats(480, 1448, 0, 5, D.plast2); seats(660, 1196, Math.PI, 4, D.plast2); phones(432, 1385, Math.PI / 2, 3);
+    seats(480, 1448, 0, 5, D.plast2); seats(660, 1196, Math.PI, 4, D.plast2);
     // postes separadores de fila con cinta
     for (let i = 0; i < 4; i++) obj(545 + i * 25, 1432, 0, [0.2, 0.2, 0.95], (b, g) => { mesh(g, cyl(0.17, 0.19, 0.05, 8), M.metal, 0, 0.03, 0); b(0.05, 0.95, 0.05, M.metal); if (i !== 1 && i < 3) b(2.05, 0.06, 0.015, D.red, 1.04, 0.84, 0, 0, i === 0 ? -0.02 : 0.03); });
-    for (const [x, z, s] of [[430, 1198, 1.3], [736, 1198, 1.2], [736, 1370, 1.1], [500, 1312, 0.9], [664, 1330, 0.9]]) plant(x, z, s);
+    for (const [x, z, s] of [[430, 1198, 1.3], [736, 1198, 1.2], [480, 1300, 1.1], [690, 1345, 1.1]]) plant(x, z, s);
     bin(478, 1412, M.metal); bin(712, 1268, M.metal); clock(618, 1189.6, 0, 2.0);
     obj(700, 1225, 0.7, [0.7, 0.9, 0.5], (b, g) => { b(0.5, 0.06, 0.5, D.plast2, 0, 0.48, 0); b(0.5, 0.55, 0.05, D.plast2, 0, 0.5, 0.25, -0.1); for (const s of [-1, 1]) mesh(g, new THREE.TorusGeometry(0.28, 0.025, 4, 12), M.metal, s * 0.3, 0.3, 0.1, 0, Math.PI / 2); }); // silla de ruedas
     workbench(715, 1450, Math.PI, 0, -1);
@@ -149,7 +139,6 @@
     obj(230, 1765, 0, [3.6, 3.6, 0.55], (b, g) => { mesh(g, cyl(2, 2.1, 0.55, 12), M.concOut, 0, 0.275, 0); mesh(g, cyl(1.75, 1.75, 0.02, 12), D.oBlack, 0, 0.56, 0); mesh(g, cyl(0.25, 0.35, 1.4, 7), M.concOut, 0, 1.0, 0); mesh(g, cyl(0.8, 0.3, 0.25, 9), M.concOut, 0, 1.75, 0, 0.12); });
     for (const [x, z] of [[190, 1690], [360, 1745]]) obj(x, z, rr(0, 1), [1.9, 1.7, 0.75], (b) => { b(1.9, 0.07, 0.8, M.woodOut, 0, 0.7, 0); for (const s of [-1, 1]) { b(1.9, 0.06, 0.28, M.woodOut, 0, 0.42, s * 0.72); b(0.09, 0.72, 1.4, M.woodOut, s * 0.7, 0, 0); } });
     // caseta: ventana, letrero y radio; costales y retén
-    obj(487, 1861, Math.PI / 2, null, (b) => { b(1.6, 0.8, 0.05, D.glass, 0, 1.2, 0.02); b(1.8, 0.08, 0.3, M.metalOut, 0, 1.12, 0.1); }); sign(487, 1861, 2.2, 1.6, 0.35, Math.PI / 2, ['CASETA 1'], '#2f4636', '#d8ccaa', { dx: 0.05, out: true });
     for (let i = 0; i < 3; i++) obj(425 - i, 1828 + i * 5, 0.2, null, (b) => { for (let j = 0; j < 4; j++) b(0.62, 0.2, 0.34, M.rockOut, (j - 1.5) * 0.6 + (i % 2) * 0.25, i * 0.19, -i * 0.42, 0, 0, rr(-0.1, 0.1)); }); G.addCol(X(425) - 1.3, Z(1828) - 0.2, X(425) + 1.4, Z(1828) + 0.25, 0, 0.6);
     for (const [x, z, a] of [[508, 1885, 0.2], [566, 1880, -0.3], [600, 1690, 0.5]]) barrier(x, z, a);
     for (const [x, z] of [[455, 1760], [345, 1712], [272, 1790]]) bin(x, z, M.metalOut);
@@ -161,34 +150,33 @@
     for (const [x, z] of [[160, 1770], [420, 1720], [280, 1690], [530, 1760]]) h.litter(X(x), Z(z), 4);
   }
   function estacionamiento() {
-    for (const px of [621, 679, 737, 795, 853]) { obj(px, 1712, 0, [1.7, 0.2, 0.14], (b) => b(1.7, 0.14, 0.2, M.concOut)); obj(px, 1868, 0, [1.7, 0.2, 0.14], (b) => b(1.7, 0.14, 0.2, M.concOut)); }
+    for (const px of [621, 679, 737]) { obj(px, 1712, 0, [1.7, 0.2, 0.14], (b) => b(1.7, 0.14, 0.2, M.concOut)); obj(px, 1868, 0, [1.7, 0.2, 0.14], (b) => b(1.7, 0.14, 0.2, M.concOut)); }
+    for (const px of [796, 852, 908, 964, 1020]) obj(px, 1660, 0, [1.7, 0.2, 0.14], (b) => b(1.7, 0.14, 0.2, M.concOut));
     // flechas de circulación y cajón reservado
-    for (const px of [650, 760, 850]) { paint(px, 1790, 2.4, 0.22, D.yellow); paint(px + 13, 1786.5, 0.9, 0.2, D.yellow, -0.75); paint(px + 13, 1793.5, 0.9, 0.2, D.yellow, 0.75); }
+    for (const px of [650, 850, 960]) { paint(px, 1806, 2.4, 0.22, D.yellow); paint(px + 13, 1802.5, 0.9, 0.2, D.yellow, -0.75); paint(px + 13, 1809.5, 0.9, 0.2, D.yellow, 0.75); }
     ringP(X(737), Z(1732), 0.9, 0.9, 0.16, D.yellow); paint(737, 1732, 0.2, 1.3, D.yellow);
     sign(737, 1706, 1.9, 0.9, 0.9, 0, ['SOLO', 'DIRECTOR'], '#24406a', '#e6e0cc', { post: true, out: true }); sign(612, 1704, 2.1, 0.8, 0.8, 0, ['E'], '#24406a', '#e6e0cc', { post: true, out: true });
-    sign(905, 1812, 1.9, 1.2, 0.8, -Math.PI / 2, ['10 km/h', 'VEHÍCULOS', 'OFICIALES'], '#c2ab7e', '#5a140c', { post: true, out: true }); sign(842, 1848, 2.2, 1.6, 0.35, -Math.PI / 2, ['CASETA 2'], '#2f4636', '#d8ccaa', { dx: -0.05, out: true });
+    sign(1080, 1806, 1.9, 1.2, 0.8, -Math.PI / 2, ['10 km/h', 'VEHÍCULOS', 'OFICIALES'], '#c2ab7e', '#5a140c', { post: true, out: true });
     // pluma de acceso rota
-    obj(900, 1866, 0, [0.4, 0.4, 1.1], (b) => { b(0.4, 1.1, 0.4, D.oOrange); for (let i = 0; i < 6; i++) b(0.55, 0.1, 0.07, i % 2 ? D.oRed : D.oWhite, -0.45 - i * 0.5, 0.95 - i * 0.12, 0.05, 0, 0.24); });
-    lamp(766, 1700, 0); lamp(594, 1790, -Math.PI / 2, true); lamp(925, 1760, -Math.PI / 2); lamp(766, 1885, Math.PI);
+    obj(912, 1884, 0, [0.4, 0.4, 1.1], (b) => { b(0.4, 1.1, 0.4, D.oOrange); for (let i = 0; i < 6; i++) b(0.55, 0.1, 0.07, i % 2 ? D.oRed : D.oWhite, -0.45 - i * 0.5, 0.95 - i * 0.12, 0.05, 0, 0.24); });
+    lamp(766, 1650, 0); lamp(594, 1790, -Math.PI / 2, true); lamp(1074, 1740, -Math.PI / 2); lamp(766, 1888, Math.PI); lamp(936, 1648, 0);
     // camión de traslados volcado contra el pasto
-    obj(1000, 1722, 1.35, [2.5, 6.4, 2.6], (b, g) => { b(2.3, 2.1, 4.4, D.oWhite, 0, 0.5, 0.8); b(2.2, 1.5, 1.5, D.oBlue, 0, 0.5, -2.3); b(2.0, 0.6, 0.05, D.glass, 0, 1.3, -3.06); b(2.34, 0.25, 4.42, D.oBlue, 0, 1.2, 0.8); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) b(0.03, 0.4, 0.55, M.bars, s * 1.17, 1.75, -0.7 + i * 0.95); for (const z of [-2, 1.9]) for (const s of [-1, 1]) mesh(g, cyl(0.45, 0.45, 0.3, 8), D.oBlack, s * 1.02, 0.45, z, 0, 0, Math.PI / 2); });
+    obj(985, 1608, 1.35, [2.5, 6.4, 2.6], (b, g) => { b(2.3, 2.1, 4.4, D.oWhite, 0, 0.5, 0.8); b(2.2, 1.5, 1.5, D.oBlue, 0, 0.5, -2.3); b(2.0, 0.6, 0.05, D.glass, 0, 1.3, -3.06); b(2.34, 0.25, 4.42, D.oBlue, 0, 1.2, 0.8); for (let i = 0; i < 4; i++) for (const s of [-1, 1]) b(0.03, 0.4, 0.55, M.bars, s * 1.17, 1.75, -0.7 + i * 0.95); for (const z of [-2, 1.9]) for (const s of [-1, 1]) mesh(g, cyl(0.45, 0.45, 0.3, 8), D.oBlack, s * 1.02, 0.45, z, 0, 0, Math.PI / 2); });
     // contenedor, llantas, conos, moto y tambos
-    obj(720, 1700, 0, [2.1, 1.1, 1.3], (b) => { b(2.1, 1.1, 1.1, D.oBlue, 0, 0.12, 0); b(2.1, 0.06, 1.1, D.oBlack, 0, 1.25, -0.1, 0.25); });
-    for (let i = 0; i < 4; i++) tire(945, 1850, i * 0.22, true); G.addCol(X(945) - 0.35, Z(1850) - 0.35, X(945) + 0.35, Z(1850) + 0.35, 0, 0.9); tire(955, 1842, 0, true); tire(938, 1838, 0); tire(705, 1765, 0, true);
-    for (const [x, z, d] of [[620, 1770, 0], [640, 1772, 1], [700, 1815, 0], [735, 1818, 0], [770, 1812, 1], [880, 1790, 0], [890, 1740, 1]]) cone(x, z, d);
+    obj(1000, 1884, 0, [2.1, 1.1, 1.3], (b) => { b(2.1, 1.1, 1.1, D.oBlue, 0, 0.12, 0); b(2.1, 0.06, 1.1, D.oBlack, 0, 1.25, -0.1, 0.25); });
+    for (let i = 0; i < 4; i++) tire(1074, 1780, i * 0.22, true); G.addCol(X(1074) - 0.35, Z(1780) - 0.35, X(1074) + 0.35, Z(1780) + 0.35, 0, 0.9); tire(1066, 1770, 0, true); tire(1078, 1766, 0); tire(705, 1765, 0, true);
+    for (const [x, z, d] of [[620, 1770, 0], [640, 1772, 1], [700, 1815, 0], [735, 1818, 0], [770, 1812, 1], [880, 1806, 0], [905, 1812, 1], [1010, 1800, 0]]) cone(x, z, d);
     obj(607, 1838, 0.5, [0.6, 1.8, 0.6], (b, g) => { g.rotation.z = 0.15; for (const z of [-0.65, 0.65]) mesh(g, new THREE.TorusGeometry(0.29, 0.07, 5, 12), D.oBlack, 0, 0.36, z, 0, Math.PI / 2); b(0.22, 0.3, 0.8, D.oRed, 0, 0.5, 0); b(0.24, 0.1, 0.6, D.oBlack, 0, 0.8, 0.3); b(0.7, 0.05, 0.05, M.metalOut, 0, 1.0, -0.5); });
-    for (const [x, z] of [[930, 1700], [938, 1707], [925, 1711], [1060, 1840], [1068, 1846]]) obj(x, z, 0, [0.55, 0.55, 0.9], (b, g) => { mesh(g, cyl(0.29, 0.29, 0.9, 9), r() < 0.5 ? D.oRed : M.rustOut, 0, 0.45, 0); mesh(g, cyl(0.3, 0.3, 0.04, 9), D.oBlack, 0, 0.6, 0); });
-    for (const [x, z, a] of [[925, 1885, 0.1], [812, 1882, -0.2], [1010, 1850, 1.2]]) barrier(x, z, a);
-    bench(960, 1770, -1.2); bench(1060, 1720, -1.7); bin(972, 1758, M.metalOut); for (const [x, z] of [[1080, 1620], [860, 1660], [800, 1692]]) plant(x, z, 1.2, true);
+    for (const [x, z] of [[1076, 1690], [1084, 1697], [1072, 1702], [1080, 1846], [1088, 1852]]) obj(x, z, 0, [0.55, 0.55, 0.9], (b, g) => { mesh(g, cyl(0.29, 0.29, 0.9, 9), r() < 0.5 ? D.oRed : M.rustOut, 0, 0.45, 0); mesh(g, cyl(0.3, 0.3, 0.04, 9), D.oBlack, 0, 0.6, 0); });
+    for (const [x, z, a] of [[812, 1888, -0.2], [1052, 1884, 0.1]]) barrier(x, z, a);
+    bench(1086, 1735, -Math.PI / 2); bench(860, 1610, 0.2); bin(1086, 1755, M.metalOut); for (const [x, z] of [[1080, 1640], [830, 1636], [800, 1640]]) plant(x, z, 1.2, true);
   }
   function patioReclusos(h) {
     // ----- Cancha: líneas, gradas, marcador y sillas -----
     const [a, b1, c, d] = [97, 184, 472, 384], w = (c - a) / 12, l = (d - b1) / 12, mx = (a + c) / 2, mz = (b1 + d) / 2;
     paint(mx, b1, w, 0.09); paint(mx, d, w, 0.09); paint(a, mz, 0.09, l); paint(c, mz, 0.09, l); ringP(X(mx), Z(mz), 1.8, 1.8, 0.09);
     for (const s of [-1, 1]) { const ex = s < 0 ? a : c, k = -s; paint(ex + k * 35, mz - 29, 5.8, 0.09); paint(ex + k * 35, mz + 29, 5.8, 0.09); paint(ex + k * 70, mz, 0.09, 4.9); ringP(X(ex + k * 70), Z(mz), 1.8, 1.8, 0.09); }
-    const stands = (px, py, L, s, n) => { for (let i = 0; i < n; i++) { const z = Z(py) + s * i * 0.75; G.box(X(px), z, L, 0.72, 0.4 * (i + 1), i % 2 ? M.concOut : M.metalOut); if (r() < 0.9) G.box(X(px) + rr(-0.3, 0.3), z, L - 0.6, 0.34, 0.05, M.woodOut, { y0: 0.4 * (i + 1), col: false }); }
-      for (let i = 0; i <= L / 2.5; i++) G.box(X(px) - L / 2 + i * 2.5, Z(py) + s * (n * 0.75 - 0.42), 0.06, 0.06, 0.9, M.metalOut, { y0: 0.4 * n, col: false }); G.box(X(px), Z(py) + s * (n * 0.75 - 0.42), L, 0.06, 0.06, M.metalOut, { y0: 0.4 * n + 0.85, col: false }); };
-    stands(225, 171, 12, -1, 4); stands(370, 171, 9, -1, 4); stands(300, 399, 13, 1, 4);
+    G.gradas(225, 171, 12, -1, 4); G.gradas(370, 171, 9, -1, 4); G.gradas(300, 399, 13, 1, 4);
     obj(487, 330, -Math.PI / 2, [2.4, 0.3, 3.4], (b) => { for (const x of [-1.05, 1.05]) b(0.12, 3.4, 0.12, M.metalOut, x); b(2.4, 1.3, 0.12, D.oBlack, 0, 2.1, 0); }); sign(487, 330, 2.75, 2.2, 1.1, -Math.PI / 2, ['LOCAL  VISITA', '13 : 00'], '#16130f', '#c8562a', { dx: -0.1, out: true });
     for (const [x, z, y, f] of [[120, 402, 0.4, 0], [135, 405, 2.2, 1], [180, 396, -0.5, 0], [440, 402, 0.2, 0], [455, 410, 1.8, 1], [470, 174, 3.3, 0]]) chair(x, z, y, z % 2 ? D.oPlast : D.oBlue, f);
     for (const [x, z] of [[200, 300], [330, 240], [448, 350]]) { G.add(new THREE.SphereGeometry(0.13, 8, 6), D.oBall, X(x), 0.15, Z(z)); }
@@ -200,10 +188,8 @@
     for (let i = 0; i < 26; i++) if (r() > 0.15) { const s = 0.8 + (i / 26) * 0.8; dumb(535 + i * 10, 198, 1.1, s, Math.PI / 2); if (r() > 0.4) dumb(535 + i * 10, 207, 1.1, s, Math.PI / 2); }
     for (let i = 0; i < 9; i++) dumb(rr(530, 790), rr(222, 340), 0.03, rr(1, 1.6), rr(0, 3));
     const plate = (g, x, y, z, R, m) => mesh(g, cyl(R, R, 0.07, 10), m || D.oBlack, x, y, z, 0, 0, Math.PI / 2);
-    for (const px of [563, 660, 757]) obj(px, 258, 0, null, (b, g) => { for (const s of [-1, 1]) { b(0.08, 1.02, 0.08, M.metalOut, s * 0.6, 0, 0); if (r() < 0.8) plate(g, s * 0.92, 1.04, 0, 0.26); if (r() < 0.5) plate(g, s * 1.0, 1.04, 0, 0.2, M.rustOut); } });
     obj(590, 374, 0, null, (b, g) => { for (const s of [-1, 1]) { plate(g, s * 0.98, 1.53, 0, 0.3); plate(g, s * 1.06, 1.53, 0, 0.24, M.rustOut); } });
     obj(700, 330, 0.4, [0.6, 0.6, 1.2], (b, g) => { b(0.6, 0.08, 0.6, M.metalOut); b(0.08, 1.2, 0.08, M.metalOut); for (let i = 0; i < 3; i++) for (const s of [-1, 1]) plate(g, s * 0.12, 0.35 + i * 0.36, 0, 0.28 - i * 0.05); });
-    obj(785, 395, 0, [0.3, 0.3, 2.6], (b, g) => { b(0.14, 2.6, 0.14, M.metalOut, 0.6); b(1.3, 0.12, 0.12, M.metalOut, 0, 2.5, 0); b(0.03, 0.4, 0.03, M.metalOut, -0.3, 2.1, 0); mesh(g, cyl(0.19, 0.19, 1.1, 8), D.oRed, -0.3, 1.55, 0, 0.05); }); // costal de box
     for (const [x, z] of [[545, 330], [552, 336], [735, 300]]) { G.add(new THREE.SphereGeometry(0.19, 8, 6), D.oBlack, X(x), 0.2, Z(z)); }
     for (let i = 0; i < 5; i++) obj(620 + i * 9, 402, rr(0, 3), null, (b, g) => { mesh(g, new THREE.SphereGeometry(0.13, 7, 5), D.oBlack, 0, 0.16, 0); mesh(g, new THREE.TorusGeometry(0.08, 0.02, 4, 8), M.metalOut, 0, 0.3, 0); });
     sign(660, 428, 1.9, 2.0, 0.6, 0, ['ZONA DE PESAS', 'USE SIEMPRE COMPAÑERO'], '#2f4636', '#d8ccaa', { post: true, out: true, both: true }); bench(540, 425, Math.PI); bench(770, 430, Math.PI); chair(610, 432, 0.5, D.oBlue, true);
@@ -221,8 +207,9 @@
     lamp(505, 160, 0); lamp(815, 440, Math.PI); lamp(68, 310, Math.PI / 2); bin(500, 410, M.metalOut); bin(812, 300, M.metalOut); bin(190, 455, M.metalOut);
     h.litter(X(300), Z(430), 5); h.litter(X(660), Z(440), 4);
   }
+  G.kit = { D, obj, mesh, cyl, sign, chair, seats, computer, paperPile, plant, bin, tv, vending, cabinet, clock, extinguisher, phones, workbench, bench, lamp, hedge, cone, barrier, tire, paint, fountainW };
   G.decorate = function (h) {
     vestibulo(h); salon(h); patioFrontal(h); estacionamiento(h); patioReclusos(h);
-    workbench(1000, 505, 0, 0, 1); workbench(1090, 890, -Math.PI / 2, -1, 0); workbench(90, 770, Math.PI / 2, 1, 0);
+   
   };
 })();
